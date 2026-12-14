@@ -90,9 +90,8 @@ export function VocabMode() {
   const [editing, setEditing] = useState<Word | null>(null);
   const [practiceMode, setPracticeMode] = useState<PracticeMode>("flip");
   const [lastAnswer, setLastAnswer] = useState<LastAnswer | null>(null);
-  // Phones only: the study options fold away behind a one-line summary so the
-  // card fits on screen without scrolling. Always shown from `sm` up.
-  const [optionsOpen, setOptionsOpen] = useState(false);
+  // Phones only: the filter sliders open in a bottom sheet.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [wrongFilter, setWrongFilter] = useLocalStorageState<WrongFilter>(
     `turkish-flashcards:wrong-filter:${user?.id ?? "anon"}`,
     defaultWrongFilter,
@@ -250,41 +249,181 @@ export function VocabMode() {
 
   const showTurkishFirst = settings.frontSide === "turkish";
 
-  const foldOnPhone = optionsOpen ? "flex" : "hidden sm:flex";
-  const optionsSummary = [
-    practiceMode === "type" ? "Typing" : "Flip cards",
-    showTurkishFirst ? "TR → EN" : "EN → TR",
-    settings.studyScope === "missed" ? `Missed (${missedCount})` : "All words",
-    ...(filterActive || addedFilterActive ? ["filtered"] : []),
-  ].join(" · ");
+  // Rendered twice: inline from `sm` up, and inside the phone filter sheet.
+  function wrongFilterPanel(visibility: string, id: string) {
+    return (
+      <div className={`${visibility} w-full max-w-md flex-col gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm shadow-sm shadow-neutral-900/5`}>
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor={id} className="font-medium text-neutral-700">
+            {filterActive ? (
+              <>
+                Only words wrong{" "}
+                <span className="text-red-700">
+                  {wrongFilter.minWrong}+ {wrongFilter.minWrong === 1 ? "time" : "times"}
+                </span>
+              </>
+            ) : (
+              "Any number of mistakes"
+            )}
+          </label>
+          {filterActive && (
+            <button
+              type="button"
+              onClick={() => setWrongFilter({ ...wrongFilter, minWrong: 0 })}
+              className="text-xs text-neutral-400 transition hover:text-neutral-600"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          <input
+            id={id}
+            type="range"
+            min={0}
+            max={Math.max(MIN_SLIDER_MAX, maxWrong, wrongFilter.minWrong)}
+            step={1}
+            value={wrongFilter.minWrong}
+            onChange={(e) => setWrongFilter({ ...wrongFilter, minWrong: Number(e.target.value) })}
+            aria-valuetext={filterActive ? `wrong at least ${wrongFilter.minWrong} times` : "all words"}
+            className="flex-1 accent-red-700"
+          />
+          <select
+            value={wrongFilter.window}
+            onChange={(e) =>
+              setWrongFilter({ ...wrongFilter, window: e.target.value as StatsTimeFilter })
+            }
+            aria-label="Time window for the wrong-count filter"
+            className="rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs text-neutral-700 outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-600/20"
+          >
+            {timeFilterOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    );
+  }
+
+  // Rendered twice: inline from `sm` up, and inside the phone filter sheet.
+  function addedFilterPanel(visibility: string, id: string) {
+    return (
+      <div className={`${visibility} w-full max-w-md flex-col gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm shadow-sm shadow-neutral-900/5`}>
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor={id} className="font-medium text-neutral-700">
+            {addedFilterActive ? (
+              <>
+                Only words{" "}
+                <span className="text-red-700">{addedLabel}</span>
+              </>
+            ) : (
+              "Words added any time"
+            )}
+          </label>
+          {addedFilterActive && (
+            <button
+              type="button"
+              onClick={() => setAddedWindow("all")}
+              className="text-xs text-neutral-400 transition hover:text-neutral-600"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <input
+          id={id}
+          type="range"
+          min={0}
+          max={addedWindowOptions.length - 1}
+          step={1}
+          value={addedIndex < 0 ? addedWindowOptions.length - 1 : addedIndex}
+          onChange={(e) => setAddedWindow(addedWindowOptions[Number(e.target.value)].value)}
+          aria-valuetext={addedLabel}
+          className="w-full accent-red-700"
+        />
+        {/* Sliding right widens the window, so the newest words sit at the
+            left-hand end where you start. */}
+        <div className="flex justify-between text-[11px] text-neutral-400">
+          <span>Today</span>
+          <span>Week</span>
+          <span>Month</span>
+          <span>3 mo</span>
+          <span>Year</span>
+          <span>All</span>
+        </div>
+      </div>
+    );
+  }
+
+
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col items-center gap-3 sm:gap-6">
-      <div className="flex w-full max-w-md items-center justify-between gap-3 sm:hidden">
+      {/* Phones: every option is one tap in a single compact row, and the
+          two filters live in a sheet that slides over the card instead of
+          pushing it down the screen. From `sm` up the full controls show. */}
+      <div className="flex w-full max-w-md items-center gap-1.5 sm:hidden">
+        <MiniToggle
+          options={[
+            { value: "flip", label: "Flip" },
+            { value: "type", label: "Type" },
+          ]}
+          value={practiceMode}
+          onChange={(mode) => setPracticeMode(mode)}
+          label="Practice mode"
+        />
         <button
           type="button"
-          onClick={() => setOptionsOpen(!optionsOpen)}
-          aria-expanded={optionsOpen}
-          className="flex min-w-0 items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-700 shadow-sm shadow-neutral-900/5 transition hover:bg-neutral-50"
+          onClick={() => updateSettings({ frontSide: showTurkishFirst ? "english" : "turkish" })}
+          title="Swap which side you're shown"
+          className="flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-neutral-700 shadow-sm shadow-neutral-900/5 active:bg-neutral-100"
         >
-          <span className="truncate">{optionsSummary}</span>
-          <span aria-hidden="true" className={`shrink-0 text-neutral-400 transition ${optionsOpen ? "rotate-180" : ""}`}>
-            ▾
+          {showTurkishFirst ? "TR → EN" : "EN → TR"}
+          <span aria-hidden="true" className="text-neutral-400">
+            ⇄
           </span>
         </button>
+        <MiniToggle
+          options={[
+            { value: "all", label: "All" },
+            { value: "missed", label: `Missed ${missedCount}` },
+          ]}
+          value={settings.studyScope}
+          onChange={(scope) => updateSettings({ studyScope: scope })}
+          label="Which words"
+        />
+        <span className="flex-1" />
         {round.answered > 0 && (
           <button
             type="button"
             onClick={round.peek}
-            title="See how this round is going so far"
-            className="shrink-0 text-xs font-medium text-neutral-500 tabular-nums transition hover:text-neutral-700"
+            title="How this round is going"
+            aria-label={`Round stats, ${round.answered} answered`}
+            className="rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs font-semibold text-neutral-600 tabular-nums shadow-sm shadow-neutral-900/5 active:bg-neutral-100"
           >
-            {round.answered} answered · Stats
+            📊 {round.answered}
           </button>
         )}
+        <button
+          type="button"
+          onClick={() => setFiltersOpen(true)}
+          aria-label={filterActive || addedFilterActive ? "Filters (on)" : "Filters"}
+          className={`relative rounded-lg border px-2.5 py-1.5 text-xs shadow-sm shadow-neutral-900/5 active:bg-neutral-100 ${
+            filterActive || addedFilterActive
+              ? "border-red-300 bg-red-50 text-red-700"
+              : "border-neutral-200 bg-white text-neutral-600"
+          }`}
+        >
+          ⚙
+          {(filterActive || addedFilterActive) && (
+            <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-red-600" />
+          )}
+        </button>
       </div>
 
-      <div className={`${foldOnPhone} flex-wrap items-center justify-center gap-3`}>
+      <div className="hidden flex-wrap items-center justify-center gap-3 sm:flex">
         <ScopeToggle
           scope={settings.studyScope}
           missedCount={missedCount}
@@ -334,58 +473,7 @@ export function VocabMode() {
         </div>
       </div>
 
-      <div className={`${foldOnPhone} w-full max-w-md flex-col gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm shadow-sm shadow-neutral-900/5`}>
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor="wrong-filter-slider" className="font-medium text-neutral-700">
-            {filterActive ? (
-              <>
-                Only words wrong{" "}
-                <span className="text-red-700">
-                  {wrongFilter.minWrong}+ {wrongFilter.minWrong === 1 ? "time" : "times"}
-                </span>
-              </>
-            ) : (
-              "All words"
-            )}
-          </label>
-          {filterActive && (
-            <button
-              type="button"
-              onClick={() => setWrongFilter({ ...wrongFilter, minWrong: 0 })}
-              className="text-xs text-neutral-400 transition hover:text-neutral-600"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          <input
-            id="wrong-filter-slider"
-            type="range"
-            min={0}
-            max={Math.max(MIN_SLIDER_MAX, maxWrong, wrongFilter.minWrong)}
-            step={1}
-            value={wrongFilter.minWrong}
-            onChange={(e) => setWrongFilter({ ...wrongFilter, minWrong: Number(e.target.value) })}
-            aria-valuetext={filterActive ? `wrong at least ${wrongFilter.minWrong} times` : "all words"}
-            className="flex-1 accent-red-700"
-          />
-          <select
-            value={wrongFilter.window}
-            onChange={(e) =>
-              setWrongFilter({ ...wrongFilter, window: e.target.value as StatsTimeFilter })
-            }
-            aria-label="Time window for the wrong-count filter"
-            className="rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs text-neutral-700 outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-600/20"
-          >
-            {timeFilterOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      {wrongFilterPanel("hidden sm:flex", "wrong-filter-slider")}
 
       {round.answered > 0 && (
         <div className="hidden w-full max-w-md items-center justify-between gap-3 text-xs text-neutral-400 sm:flex">
@@ -403,50 +491,7 @@ export function VocabMode() {
         </div>
       )}
 
-      <div className={`${foldOnPhone} w-full max-w-md flex-col gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm shadow-sm shadow-neutral-900/5`}>
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor="added-window-slider" className="font-medium text-neutral-700">
-            {addedFilterActive ? (
-              <>
-                Only words{" "}
-                <span className="text-red-700">{addedLabel}</span>
-              </>
-            ) : (
-              "Words added any time"
-            )}
-          </label>
-          {addedFilterActive && (
-            <button
-              type="button"
-              onClick={() => setAddedWindow("all")}
-              className="text-xs text-neutral-400 transition hover:text-neutral-600"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-        <input
-          id="added-window-slider"
-          type="range"
-          min={0}
-          max={addedWindowOptions.length - 1}
-          step={1}
-          value={addedIndex < 0 ? addedWindowOptions.length - 1 : addedIndex}
-          onChange={(e) => setAddedWindow(addedWindowOptions[Number(e.target.value)].value)}
-          aria-valuetext={addedLabel}
-          className="w-full accent-red-700"
-        />
-        {/* Sliding right widens the window, so the newest words sit at the
-            left-hand end where you start. */}
-        <div className="flex justify-between text-[11px] text-neutral-400">
-          <span>Today</span>
-          <span>Week</span>
-          <span>Month</span>
-          <span>3 mo</span>
-          <span>Year</span>
-          <span>All</span>
-        </div>
-      </div>
+      {addedFilterPanel("hidden sm:flex", "added-window-slider")}
 
       <GameBar
         game={game}
@@ -512,6 +557,38 @@ export function VocabMode() {
         </div>
       )}
 
+      {filtersOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-end bg-neutral-900/30 sm:hidden"
+          onClick={() => setFiltersOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Filters"
+            onClick={(e) => e.stopPropagation()}
+            className="flex w-full animate-sheet-up flex-col gap-3 rounded-t-2xl bg-neutral-50 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 shadow-2xl"
+          >
+            <span className="mx-auto h-1 w-10 rounded-full bg-neutral-300" aria-hidden="true" />
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-neutral-800">Filters</h2>
+              <button
+                type="button"
+                onClick={() => setFiltersOpen(false)}
+                className="rounded-md bg-red-700 px-3 py-1 text-xs font-medium text-white"
+              >
+                Done
+              </button>
+            </div>
+            {wrongFilterPanel("flex", "wrong-filter-slider-sheet")}
+            {addedFilterPanel("flex", "added-window-slider-sheet")}
+            <p className="text-center text-xs text-neutral-500">
+              {order.length} {order.length === 1 ? "card" : "cards"} in this deck
+            </p>
+          </div>
+        </div>
+      )}
+
       {editing && <EditWordDialog word={editing} onClose={() => setEditing(null)} />}
 
       {round.view && (
@@ -534,6 +611,41 @@ export function VocabMode() {
           }
         />
       )}
+    </div>
+  );
+}
+
+// A small two-way switch for the phone options row.
+function MiniToggle<V extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: { value: V; label: string }[];
+  value: V;
+  onChange: (value: V) => void;
+  label: string;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex rounded-lg border border-neutral-200 bg-white p-0.5 shadow-sm shadow-neutral-900/5"
+    >
+      {options.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          aria-pressed={value === opt.value}
+          onClick={() => onChange(opt.value)}
+          className={`whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold transition ${
+            value === opt.value ? "bg-red-700 text-white shadow-sm" : "text-neutral-500"
+          }`}
+        >
+          {opt.label}
+        </button>
+      ))}
     </div>
   );
 }
