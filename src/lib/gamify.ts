@@ -9,7 +9,8 @@ import { useLocalStorageState } from "./useLocalStorageState";
 // same on every device and include grammar practice. The combo and XP are
 // local to this device: they're for fun, not a record worth syncing.
 
-export const DAILY_GOAL_OPTIONS = [10, 20, 30, 50, 100];
+export const DAILY_GOAL_OPTIONS = [10, 20, 30, 50, 100, 150, 200];
+export const DEFAULT_DAILY_GOAL = 100;
 
 const BASE_POINTS = 10;
 
@@ -88,7 +89,13 @@ export function useGame(userId: string | undefined) {
     { day: todayKey(), xp: 0 },
     isDailyXp
   );
-  const [goal, setGoal] = useLocalStorageState<number>(`${prefix}:daily-goal`, 20, isNumber);
+  // Stored under a new key (the old one held the earlier default of 20) so
+  // everyone starts from the new default of 100.
+  const [goal, setGoal] = useLocalStorageState<number>(
+    `${prefix}:daily-goal-v2`,
+    DEFAULT_DAILY_GOAL,
+    isNumber
+  );
   const [lastGain, setLastGain] = useState<GameGain | null>(null);
 
   // A new day starts from zero XP.
