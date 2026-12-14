@@ -9,4 +9,10 @@ if (!url || !anonKey) {
   );
 }
 
-export const supabase = createClient(url, anonKey);
+// Same key supabase-js derives by default, spelled out so AuthContext can read
+// the persisted session directly when the client can't refresh it offline.
+export const authStorageKey = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+
+export const supabase = createClient(url, anonKey, {
+  auth: { storageKey: authStorageKey },
+});
