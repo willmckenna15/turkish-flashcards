@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { WordEvent } from "../types";
 import {
   snapshotPriors,
@@ -28,6 +28,8 @@ import {
 // the position rather than being graded at the end of the order.
 
 interface ActiveRound {
+  // The deck selection (scope + filters) the round belongs to.
+  signature: string;
   startedAt: number;
   // The cards the round set out to cover.
   roundKeys: string[];
@@ -48,6 +50,50 @@ interface UseRoundOptions {
   // Changing this abandons an in-progress round. A different scope or filter
   // is a different deck, so the card list the round was counting down is moot.
   deckSignature: string;
+  // Saves the round in localStorage so closing and reopening the app carries
+  // on with the same round and the same right/wrong counts.
+  storageKey?: string;
+  // False while the word list is still loading: an empty deck then means
+  // "not loaded yet", not "every card answered".
+  ready?: boolean;
+}
+
+interface StoredRound extends Omit<ActiveRound, "priors"> {
+  priors: [string, PriorRecord][];
+}
+
+function loadRound(storageKey: string | undefined): ActiveRound | null {
+  if (!storageKey) return null;
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return null;
+    const stored = JSON.parse(raw) as StoredRound;
+    if (
+      typeof stored.signature !== "string" ||
+      typeof stored.startedAt !== "number" ||
+      !Array.isArray(stored.roundKeys) ||
+      !Array.isArray(stored.answers) ||
+      !Array.isArray(stored.priors)
+    ) {
+      return null;
+    }
+    return { ...stored, priors: new Map(stored.priors) };
+  } catch {
+    return null;
+  }
+}
+
+function saveRound(storageKey: string, round: ActiveRound | null): void {
+  try {
+    if (!round) {
+      localStorage.removeItem(storageKey);
+      return;
+    }
+    const stored: StoredRound = { ...round, priors: [...round.priors] };
+    localStorage.setItem(storageKey, JSON.stringify(stored));
+  } catch {
+    // Storage unavailable — the round still works until the app closes.
+  }
 }
 
 // Why the summary is on screen, and the moment it opened — held so the elapsed
@@ -64,6 +110,9 @@ export interface RoundAnswerOptions {
 
 export interface RoundState {
   answered: number;
+  // Words graded right / wrong so far this round.
+  correct: number;
+  wrong: number;
   // Non-null while the summary should be on screen. `partial` marks a round
   // still in progress, opened on request rather than by finishing.
   view: { summary: RoundSummary; partial: boolean } | null;
@@ -79,8 +128,25 @@ export interface RoundState {
   endRound: () => void;
 }
 
-export function useRound({ deckKeys, wordEvents, deckSignature }: UseRoundOptions): RoundState {
-  const [round, setRound] = useState<ActiveRound | null>(null);
+export function useRound({
+  deckKeys,
+  wordEvents,
+  deckSignature,
+  storageKey,
+  ready = true,
+}: UseRoundOptions): RoundState {
+  const [stored, setRound] = useState<ActiveRound | null>(() => loadRound(storageKey));
+
+  useEffect(() => {
+    if (storageKey) saveRound(storageKey, stored);
+  }, [storageKey, stored]);
+
+  // A round only counts while its own deck selection is the one on screen.
+  // Choosing different words hides it, and the next answer starts a fresh
+  // round in its place. It isn't deleted outright on a change, because the
+  // selection also "changes" while settings load at startup, which mustn't
+  // throw away the round you closed the app in.
+  const round = stored && stored.signature === deckSignature ? stored : null;
   const [view, setView] = useState<SummaryView | null>(null);
   const [endedByUser, setEndedByUser] = useState(false);
 
@@ -90,7 +156,6 @@ export function useRound({ deckKeys, wordEvents, deckSignature }: UseRoundOption
   const [signature, setSignature] = useState(deckSignature);
   if (deckSignature !== signature) {
     setSignature(deckSignature);
-    setRound(null);
     setView(null);
     setEndedByUser(false);
   }
@@ -103,6 +168,7 @@ export function useRound({ deckKeys, wordEvents, deckSignature }: UseRoundOption
   const complete =
     round !== null &&
     round.answers.length > 0 &&
+    ready &&
     (round.reachedEnd || outstanding.length === 0 || endedByUser);
 
   // Opening the finished round's summary is the one piece of state set during
@@ -129,6 +195,7 @@ export function useRound({ deckKeys, wordEvents, deckSignature }: UseRoundOption
     // First answer after a finished (or abandoned) round: this render's deck
     // and history are both still free of it, which is what the round wants.
     setRound({
+      signature: deckSignature,
       startedAt: Date.now(),
       roundKeys: deckKeys,
       priors: snapshotPriors(wordEvents),
@@ -166,8 +233,12 @@ export function useRound({ deckKeys, wordEvents, deckSignature }: UseRoundOption
     setEndedByUser(false);
   }
 
+  const grades = round?.answers.flatMap((a) => a.grades) ?? [];
+
   return {
     answered: round?.answers.length ?? 0,
+    correct: grades.filter((g) => g.correct).length,
+    wrong: grades.filter((g) => !g.correct).length,
     view: summary && view ? { summary, partial: view.partial } : null,
     recordAnswer,
     undoLast,

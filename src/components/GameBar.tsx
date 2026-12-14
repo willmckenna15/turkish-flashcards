@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { GameState } from "../lib/gamify";
 
 interface GameBarProps {
@@ -6,11 +6,13 @@ interface GameBarProps {
   streakDays: number;
   practisedToday: boolean;
   todayCount: number;
+  // The session's right / wrong counter, shown between the goal and the XP.
+  session?: ReactNode;
 }
 
 // The strip above the card: day streak, progress towards today's goal, and
 // the live combo / XP, with a "+20" that floats up after each right answer.
-export function GameBar({ game, streakDays, practisedToday, todayCount }: GameBarProps) {
+export function GameBar({ game, streakDays, practisedToday, todayCount, session }: GameBarProps) {
   const { combo, multiplier, xp, goal, lastGain, best } = game;
   const progress = Math.min(1, todayCount / goal);
   const goalMet = todayCount >= goal;
@@ -32,7 +34,7 @@ export function GameBar({ game, streakDays, practisedToday, todayCount }: GameBa
 
   return (
     <div className="relative w-full max-w-md">
-      <div className="flex items-center gap-3 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm shadow-sm shadow-neutral-900/5">
+      <div className="flex items-center gap-2.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm shadow-sm shadow-neutral-900/5">
         <span
           className={`flex shrink-0 items-center gap-1 font-semibold tabular-nums ${
             practisedToday ? "text-orange-600" : "text-neutral-400"
@@ -73,6 +75,8 @@ export function GameBar({ game, streakDays, practisedToday, todayCount }: GameBa
             />
           </span>
         </button>
+
+        {session}
 
         <span
           className="flex shrink-0 flex-col items-end leading-tight"

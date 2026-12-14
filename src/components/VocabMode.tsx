@@ -76,6 +76,7 @@ export function VocabMode() {
   const { user } = useAuth();
   const {
     words,
+    loading: wordsLoading,
     wordEvents,
     sessionStart,
     settings,
@@ -88,7 +89,11 @@ export function VocabMode() {
   const streak = useMemo(() => practiceStreak(wordEvents), [wordEvents]);
   const todayCount = useMemo(() => answeredToday(wordEvents), [wordEvents]);
   const [editing, setEditing] = useState<Word | null>(null);
-  const [practiceMode, setPracticeMode] = useState<PracticeMode>("flip");
+  const [practiceMode, setPracticeMode] = useLocalStorageState<PracticeMode>(
+    `turkish-flashcards:practice-mode:${user?.id ?? "anon"}`,
+    "flip",
+    (v): v is PracticeMode => v === "flip" || v === "type"
+  );
   const [lastAnswer, setLastAnswer] = useState<LastAnswer | null>(null);
   // Phones only: the filter sliders open in a bottom sheet.
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -174,6 +179,8 @@ export function VocabMode() {
     deckKeys,
     wordEvents,
     deckSignature: `${settings.studyScope}|${wrongFilter.minWrong}|${wrongFilter.window}|${addedWindow}`,
+    storageKey: user ? `turkish-flashcards:round:${user.id}` : undefined,
+    ready: !wordsLoading,
   });
   const [lastRoundPercent, setLastRoundPercent] = useLocalStorageState<number | null>(
     `turkish-flashcards:last-round:${user?.id ?? "anon"}`,
@@ -378,7 +385,7 @@ export function VocabMode() {
           type="button"
           onClick={() => updateSettings({ frontSide: showTurkishFirst ? "english" : "turkish" })}
           title="Swap which side you're shown"
-          className="flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-neutral-700 shadow-sm shadow-neutral-900/5 active:bg-neutral-100"
+          className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-neutral-700 shadow-sm shadow-neutral-900/5 active:bg-neutral-100"
         >
           {showTurkishFirst ? "TR → EN" : "EN → TR"}
           <span aria-hidden="true" className="text-neutral-400">
@@ -395,17 +402,6 @@ export function VocabMode() {
           label="Which words"
         />
         <span className="flex-1" />
-        {round.answered > 0 && (
-          <button
-            type="button"
-            onClick={round.peek}
-            title="How this round is going"
-            aria-label={`Round stats, ${round.answered} answered`}
-            className="rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs font-semibold text-neutral-600 tabular-nums shadow-sm shadow-neutral-900/5 active:bg-neutral-100"
-          >
-            📊 {round.answered}
-          </button>
-        )}
         <button
           type="button"
           onClick={() => setFiltersOpen(true)}
@@ -475,21 +471,6 @@ export function VocabMode() {
 
       {wrongFilterPanel("hidden sm:flex", "wrong-filter-slider")}
 
-      {round.answered > 0 && (
-        <div className="hidden w-full max-w-md items-center justify-between gap-3 text-xs text-neutral-400 sm:flex">
-          <span className="tabular-nums">
-            {round.answered} answered this round
-          </span>
-          <button
-            type="button"
-            onClick={round.peek}
-            title="See how this round is going so far"
-            className="shrink-0 rounded-md border border-neutral-200 bg-white px-2.5 py-1 font-medium text-neutral-600 shadow-sm shadow-neutral-900/5 transition hover:border-neutral-300 hover:bg-neutral-50"
-          >
-            Round stats
-          </button>
-        </div>
-      )}
 
       {addedFilterPanel("hidden sm:flex", "added-window-slider")}
 
@@ -498,6 +479,7 @@ export function VocabMode() {
         streakDays={streak.days}
         practisedToday={streak.practisedToday}
         todayCount={todayCount}
+        session={<SessionCounter correct={round.correct} wrong={round.wrong} onClick={round.peek} />}
       />
 
       {practiceMode === "flip" ? (
@@ -647,5 +629,38 @@ function MiniToggle<V extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+// Right / wrong so far this session, always on screen. Tapping it opens the
+// round's stats once there's something to show.
+function SessionCounter({
+  correct,
+  wrong,
+  onClick,
+}: {
+  correct: number;
+  wrong: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={correct + wrong === 0}
+      title="Right and wrong this session — tap for round stats"
+      aria-label={`This session: ${correct} right, ${wrong} wrong`}
+      className="flex shrink-0 flex-col items-center rounded-md px-1.5 py-0.5 text-xs font-bold leading-tight tabular-nums transition hover:bg-neutral-50 active:bg-neutral-100 disabled:cursor-default"
+    >
+      <span className="flex gap-2">
+        <span key={`c${correct}`} className="animate-pop-in text-emerald-600">
+          ✓ {correct}
+        </span>
+        <span key={`w${wrong}`} className="animate-pop-in text-rose-600">
+          ✗ {wrong}
+        </span>
+      </span>
+      <span className="text-[10px] font-medium text-neutral-400">session</span>
+    </button>
   );
 }
