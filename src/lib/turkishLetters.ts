@@ -25,7 +25,7 @@ for (const [plain, turkish] of [
 // Tab turns the letter just before the cursor into its Turkish form (c → ç,
 // s → ş, …), or back again, so Turkish can be typed on any keyboard. When
 // there's nothing to swap, Tab is left to move focus as usual.
-export function swapTurkishLetterOnTab(e: KeyboardEvent<HTMLInputElement>) {
+export function swapTurkishLetterOnTab(e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) {
   if (e.key !== "Tab" || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
   const input = e.currentTarget;
   const { selectionStart: start, selectionEnd: end, value } = input;

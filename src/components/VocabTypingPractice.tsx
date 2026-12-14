@@ -7,6 +7,7 @@ import {
   type MouseEvent,
 } from "react";
 import { swapTurkishLetterOnTab } from "../lib/turkishLetters";
+import { AnswerInput } from "./AnswerInput";
 import type { FrontSide, Word } from "../types";
 
 interface VocabTypingPracticeProps {
@@ -159,7 +160,7 @@ export function VocabTypingPractice({
   const [notice, setNotice] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [nearMiss, setNearMiss] = useState<NearMiss | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const currentCard = order.length > 0 ? cards[order[safeIndex]] : undefined;
   const currentKey = currentCard?.id ?? null;
@@ -388,21 +389,13 @@ export function VocabTypingPractice({
         )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          <input
-            // Keep the phone keyboard from "fixing" answers: no autocorrect,
-            // capitalising, spellcheck or autofill suggestions.
-            type="text"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            name="answer-xyz"
+          <AnswerInput
             ref={inputRef}
             autoFocus
             value={attempt}
-            onChange={(e) => {
+            onValueChange={(value) => {
               if (locked) return;
-              setAttempt(e.target.value);
+              setAttempt(value);
               setNotice(null);
             }}
             onKeyDown={locked ? undefined : swapTurkishLetterOnTab}

@@ -6,6 +6,7 @@ import { gradeLocally } from "../lib/localGrade";
 import { SentenceCard as SentenceCardView } from "./SentenceCard";
 import { grammarConcepts } from "../data/grammarConcepts";
 import type { AttemptIssue, AttemptResult, IssueType, SentenceCard, Token, Word } from "../types";
+import { AnswerInput } from "./AnswerInput";
 
 const conceptNameById = new Map(grammarConcepts.map((c) => [c.id, c.name]));
 
@@ -532,17 +533,9 @@ export function TypingPractice({
         )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          <input
-            // Keep the phone keyboard from "fixing" answers: no autocorrect,
-            // capitalising, spellcheck or autofill suggestions.
-            type="text"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            name="answer-xyz"
+          <AnswerInput
             value={attempt}
-            onChange={(e) => setAttempt(e.target.value)}
+            onValueChange={setAttempt}
             onKeyDown={swapTurkishLetterOnTab}
             disabled={submitted}
             placeholder="Type the Turkish sentence…"
