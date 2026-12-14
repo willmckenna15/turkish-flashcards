@@ -16,6 +16,8 @@ interface FlashcardDeckProps<T> {
   wrongReasons?: WrongReason[];
   onGrade: (card: T, correct: boolean, reason?: string) => void;
   emptyMessage?: string;
+  // Shows an edit button in the card's corner.
+  onEdit?: (card: T) => void;
 }
 
 export function FlashcardDeck<T>({
@@ -31,6 +33,7 @@ export function FlashcardDeck<T>({
   wrongReasons,
   onGrade,
   emptyMessage = "No cards to study right now.",
+  onEdit,
 }: FlashcardDeckProps<T>) {
   const [flipped, setFlipped] = useState(false);
   const [dragX, setDragX] = useState(0);
@@ -126,6 +129,21 @@ export function FlashcardDeck<T>({
             flipped ? "bg-red-500" : "bg-neutral-200"
           }`}
         />
+        {onEdit && (
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(currentCard);
+            }}
+            title="Edit this word"
+            aria-label="Edit this word"
+            className="absolute right-3 top-3 rounded-md px-1.5 py-0.5 text-sm text-neutral-300 transition hover:bg-neutral-50 hover:text-neutral-600"
+          >
+            ✎
+          </button>
+        )}
         <div className="flex min-h-[8rem] items-center sm:min-h-[10rem] justify-center text-lg text-neutral-800">
           {flipped ? renderBack(currentCard) : renderFront(currentCard)}
         </div>

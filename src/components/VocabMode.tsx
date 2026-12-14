@@ -17,7 +17,10 @@ import {
 } from "../lib/statsFilter";
 import { useRound } from "../lib/useRound";
 import { topMissedWords } from "../lib/roundStats";
+import { answeredToday, practiceStreak, useGame, type GameGain } from "../lib/gamify";
+import { EditWordDialog } from "./EditWordDialog";
 import { FlashcardDeck } from "./FlashcardDeck";
+import { GameBar } from "./GameBar";
 import { RoundSummaryModal } from "./RoundSummaryModal";
 import { ScopeToggle } from "./ScopeToggle";
 import { VocabTypingPractice } from "./VocabTypingPractice";
@@ -57,6 +60,7 @@ interface LastAnswer {
   receipts: GradeReceipt[];
   cardKey: string;
   summary: string;
+  gain: GameGain;
 }
 
 function describeAnswer(grades: { word: Word; correct: boolean }[]): string {
@@ -70,8 +74,20 @@ function describeAnswer(grades: { word: Word; correct: boolean }[]): string {
 
 export function VocabMode() {
   const { user } = useAuth();
-  const { words, wordEvents, sessionStart, settings, updateSettings, gradeVocab, undoGrade } =
-    useWords();
+  const {
+    words,
+    wordEvents,
+    sessionStart,
+    settings,
+    updateSettings,
+    updateWord,
+    gradeVocab,
+    undoGrade,
+  } = useWords();
+  const game = useGame(user?.id);
+  const streak = useMemo(() => practiceStreak(wordEvents), [wordEvents]);
+  const todayCount = useMemo(() => answeredToday(wordEvents), [wordEvents]);
+  const [editing, setEditing] = useState<Word | null>(null);
   const [practiceMode, setPracticeMode] = useState<PracticeMode>("flip");
   const [lastAnswer, setLastAnswer] = useState<LastAnswer | null>(null);
   // Phones only: the study options fold away behind a one-line summary so the
@@ -172,15 +188,17 @@ export function VocabMode() {
 
   function recordAnswer(cardKey: string, grades: { word: Word; correct: boolean }[]) {
     const receipts = grades.map((g) => gradeVocab(g.word.id, g.correct));
-    setLastAnswer({ receipts, cardKey, summary: describeAnswer(grades) });
+    const gain = game.recordCard(grades.every((g) => g.correct));
+    setLastAnswer({ receipts, cardKey, summary: describeAnswer(grades), gain });
     // `index` is the card being graded, so this is the last one in the order.
     round.recordAnswer(cardKey, grades, { reachedEnd: index >= order.length - 1 });
   }
 
   async function undoLastAnswer() {
     if (!lastAnswer) return;
-    const { receipts, cardKey } = lastAnswer;
+    const { receipts, cardKey, gain } = lastAnswer;
     setLastAnswer(null);
+    game.undo(gain);
     round.undoLast();
     goToKey(cardKey);
     await Promise.all(receipts.map((r) => undoGrade(r)));
@@ -430,6 +448,13 @@ export function VocabMode() {
         </div>
       </div>
 
+      <GameBar
+        game={game}
+        streakDays={streak.days}
+        practisedToday={streak.practisedToday}
+        todayCount={todayCount}
+      />
+
       {practiceMode === "flip" ? (
         <FlashcardDeck<Word>
           cards={deck}
@@ -442,6 +467,7 @@ export function VocabMode() {
           renderFront={(w) => <span>{showTurkishFirst ? w.term : w.meaning}</span>}
           renderBack={(w) => <span>{showTurkishFirst ? w.meaning : w.term}</span>}
           onGrade={(word, correct) => recordAnswer(word.id, [{ word, correct }])}
+          onEdit={setEditing}
           emptyMessage={emptyMessage}
         />
       ) : (
@@ -455,6 +481,14 @@ export function VocabMode() {
           onShuffle={shuffle}
           onReset={reset}
           onAnswered={(card, grades) => recordAnswer(card.id, grades)}
+          onEdit={setEditing}
+          pointsForCorrect={10 * game.multiplier}
+          onAddMeaning={(word, meaning) =>
+            void updateWord(word.id, {
+              term: word.term,
+              meaning: `${word.meaning}, ${meaning.trim()}`,
+            }).catch(() => {})
+          }
           emptyMessage={emptyMessage}
         />
       )}
@@ -477,6 +511,8 @@ export function VocabMode() {
           </kbd>
         </div>
       )}
+
+      {editing && <EditWordDialog word={editing} onClose={() => setEditing(null)} />}
 
       {round.view && (
         <RoundSummaryModal

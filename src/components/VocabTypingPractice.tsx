@@ -26,6 +26,13 @@ interface VocabTypingPracticeProps {
   // card.
   variantsFor?: (card: Word) => Word[];
   emptyMessage?: string;
+  // Opens the card's word for editing.
+  onEdit?: (word: Word) => void;
+  // Saves a typed answer as another accepted meaning of `word`. Only offered
+  // when typing meanings (Turkish shown first).
+  onAddMeaning?: (word: Word, meaning: string) => void;
+  // XP a right answer on this card will earn, shown as soon as it's right.
+  pointsForCorrect?: number;
 }
 
 // How a card ended: which answers the user produced, and which they didn't
@@ -74,6 +81,31 @@ function stripAccents(text: string): string {
   return text.replace(/[çğıöşüâîû]/g, (ch) => ACCENT_FOLD[ch]);
 }
 
+// Every typed form that counts as `answer`. A meaning can list alternatives
+// ("to go, to leave", "big / large"), any one of which will do, and a verb
+// can be typed with or without its "to"; a note in brackets ("hot (weather)")
+// is optional.
+function answerForms(answer: string): string[] {
+  const forms = new Set<string>();
+  const add = (text: string) => {
+    const form = normalize(text);
+    if (!form) return;
+    forms.add(form);
+    if (form.startsWith("to ")) forms.add(form.slice(3));
+  };
+  add(answer);
+  for (const part of answer.split(/[,/;]/)) {
+    add(part);
+    add(part.replace(/\([^)]*\)/g, " "));
+  }
+  return [...forms];
+}
+
+function typedForms(typed: string): string[] {
+  const form = normalize(typed);
+  return form.startsWith("to ") ? [form, form.slice(3)] : [form];
+}
+
 function editDistance(a: string, b: string): number {
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -116,6 +148,9 @@ export function VocabTypingPractice({
   onAnswered,
   variantsFor = (card) => [card],
   emptyMessage = "No cards to practice right now.",
+  onEdit,
+  onAddMeaning,
+  pointsForCorrect,
 }: VocabTypingPracticeProps) {
   const [attempt, setAttempt] = useState("");
   // Ids of the variants answered correctly so far on this card.
@@ -198,9 +233,11 @@ export function VocabTypingPractice({
     }
     if (!attempt.trim()) return;
 
-    const typed = normalize(attempt);
-    const matches = (v: Word) => normalize(answerOf(v)) === typed;
-    const nearlyMatches = (v: Word) => stripAccents(normalize(answerOf(v))) === stripAccents(typed);
+    const typed = typedForms(attempt);
+    const typedFolded = typed.map(stripAccents);
+    const matches = (v: Word) => answerForms(answerOf(v)).some((f) => typed.includes(f));
+    const nearlyMatches = (v: Word) =>
+      answerForms(answerOf(v)).some((f) => typedFolded.includes(stripAccents(f)));
 
     const hit = remaining.find(matches);
     if (hit) {
@@ -239,6 +276,18 @@ export function VocabTypingPractice({
     acceptHit(target);
   }
 
+  // Counts the attempt as right and keeps it: the typed wording joins the
+  // word's accepted meanings, so next time it's simply correct.
+  const canAddMeaning =
+    !!onAddMeaning && frontSide === "turkish" && !!outcome?.attempted && outcome.missed.length > 0;
+  function addAsMeaning() {
+    if (!canAddMeaning || !outcome?.attempted) return;
+    const target = closestTo(outcome.attempted, outcome.missed, answerOf);
+    onAddMeaning!(target, outcome.attempted);
+    setOutcome(null);
+    acceptHit(target);
+  }
+
   // Keys that answer the card once it's over, wherever focus is within it.
   // Only live while the input is locked, so they never eat a letter the
   // learner is still typing.
@@ -257,6 +306,9 @@ export function VocabTypingPractice({
     if (outcome?.attempted && outcome.missed.length > 0 && key === "t") {
       e.preventDefault();
       acceptTypo();
+    } else if (canAddMeaning && key === "a") {
+      e.preventDefault();
+      addAsMeaning();
     }
   }
 
@@ -299,9 +351,27 @@ export function VocabTypingPractice({
 
       <div
         ref={cardRef}
-        className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-5 shadow-md shadow-neutral-900/5 sm:p-6"
+        className={`relative w-full max-w-md rounded-2xl border bg-white p-5 shadow-md shadow-neutral-900/5 transition-colors sm:p-6 ${
+          outcome
+            ? allCorrect
+              ? "animate-glow border-emerald-300"
+              : "animate-shake border-rose-300"
+            : "border-neutral-200"
+        }`}
         onKeyDown={handleCardKeyDown}
       >
+        {onEdit && (
+          <button
+            type="button"
+            onMouseDown={keepInputFocus}
+            onClick={() => onEdit(currentCard)}
+            title="Edit this word"
+            aria-label="Edit this word"
+            className="absolute right-3 top-3 rounded-md px-1.5 py-0.5 text-sm text-neutral-300 transition hover:bg-neutral-50 hover:text-neutral-600"
+          >
+            ✎
+          </button>
+        )}
         <p className="mb-3 text-center text-lg text-neutral-800 sm:mb-4">{prompt}</p>
 
         {found.length > 0 && (
@@ -407,6 +477,11 @@ export function VocabTypingPractice({
                   ? `Correct — all ${variants.length} variations.`
                   : "Correct."
                 : "Not quite."}
+              {allCorrect && pointsForCorrect !== undefined && (
+                <span className="ml-2 inline-block animate-pop-in rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700">
+                  +{pointsForCorrect} XP
+                </span>
+              )}
             </p>
 
             {outcome.missed.length > 0 && (
@@ -437,6 +512,17 @@ export function VocabTypingPractice({
               >
                 Next
               </button>
+              {canAddMeaning && (
+                <button
+                  type="button"
+                  onMouseDown={keepInputFocus}
+                  onClick={addAsMeaning}
+                  title="Your answer was right too — count it and add it to this word's meanings"
+                  className="rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
+                >
+                  Add as meaning <span className="opacity-60">(A)</span>
+                </button>
+              )}
               {outcome.attempted && outcome.missed.length > 0 && (
                 <button
                   type="button"
@@ -451,7 +537,9 @@ export function VocabTypingPractice({
             </div>
             <p className="-mt-1 text-center text-xs text-neutral-400">
               {outcome.attempted && outcome.missed.length > 0
-                ? "Enter to carry on · T if that was just a typo"
+                ? canAddMeaning
+                  ? "Enter to carry on · T if it was a typo · A if your answer means the same"
+                  : "Enter to carry on · T if that was just a typo"
                 : "or press Enter"}
             </p>
           </div>

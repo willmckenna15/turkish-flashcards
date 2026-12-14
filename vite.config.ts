@@ -14,7 +14,7 @@ export default defineConfig({
       // src/components/PwaUpdatePrompt.tsx so a stale tab doesn't get stuck
       // serving an old build indefinitely, but nothing forces a reload.
       registerType: "autoUpdate",
-      includeAssets: ["icon.svg"],
+      includeAssets: ["icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png"],
       manifest: {
         name: "Türkçe Flashcards",
         short_name: "Türkçe",
@@ -24,8 +24,12 @@ export default defineConfig({
         background_color: "#fafaf9",
         theme_color: "#b91c1c",
         icons: [
+          // PNGs for phones, which don't all accept an SVG home-screen icon
+          // (iOS ignores one and draws a letter tile instead).
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
           { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-          { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
         ],
       },
       workbox: {
