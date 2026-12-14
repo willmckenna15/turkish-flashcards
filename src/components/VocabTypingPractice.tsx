@@ -389,6 +389,14 @@ export function VocabTypingPractice({
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <input
+            // Keep the phone keyboard from "fixing" answers: no autocorrect,
+            // capitalising, spellcheck or autofill suggestions.
+            type="text"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            name="answer-xyz"
             ref={inputRef}
             autoFocus
             value={attempt}
