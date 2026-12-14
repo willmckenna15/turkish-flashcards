@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { DuplicateWordError, useWords } from "../lib/WordsContext";
 import { normalizeTerm } from "../lib/normalizeTerm";
 import type { Word } from "../types";
+import { noAutocorrect } from "../lib/noAutocorrect";
 
 // How long the "word already exists" pop-up stays before dismissing itself.
 const DUPLICATE_NOTICE_MS = 3500;
@@ -71,6 +72,7 @@ export function WordList() {
         <div className="relative flex flex-1 flex-col gap-1">
           <label className="text-xs font-medium text-neutral-500">Turkish</label>
           <input
+            {...noAutocorrect("word-term")}
             value={term}
             onChange={(e) => {
               setTerm(e.target.value);
@@ -99,6 +101,7 @@ export function WordList() {
         <div className="flex flex-1 flex-col gap-1">
           <label className="text-xs font-medium text-neutral-500">Meaning</label>
           <input
+            {...noAutocorrect("word-meaning")}
             value={meaning}
             onChange={(e) => setMeaning(e.target.value)}
             placeholder="e.g. house"
@@ -123,6 +126,7 @@ export function WordList() {
           <div className="flex items-center gap-3 border-b border-neutral-100 px-4 py-3">
             <div className="relative flex-1">
               <input
+                {...noAutocorrect("word-search")}
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -258,6 +262,7 @@ function EditRow({ word, onDone }: { word: Word; onDone: () => void }) {
     <tr className="border-t border-neutral-100 bg-red-50/30">
       <td className="px-4 py-2 align-top">
         <input
+          {...noAutocorrect("edit-term")}
           autoFocus
           value={draftTerm}
           onChange={(e) => {
@@ -276,6 +281,7 @@ function EditRow({ word, onDone }: { word: Word; onDone: () => void }) {
       </td>
       <td className="px-4 py-2 align-top">
         <input
+          {...noAutocorrect("edit-meaning")}
           value={draftMeaning}
           onChange={(e) => setDraftMeaning(e.target.value)}
           onKeyDown={handleKeyDown}

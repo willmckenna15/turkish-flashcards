@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useWords } from "../lib/WordsContext";
 import type { Word } from "../types";
+import { noAutocorrect } from "../lib/noAutocorrect";
 
 // Edits a word from the study card itself, so a wrong or incomplete meaning
 // can be fixed the moment it's noticed rather than after a trip to the Words
@@ -62,6 +63,7 @@ export function EditWordDialog({ word, onClose }: { word: Word; onClose: () => v
         <label className="flex flex-col gap-1 text-xs font-medium text-neutral-500">
           Turkish
           <input
+            {...noAutocorrect("edit-term")}
             autoFocus
             value={term}
             onChange={(e) => {
@@ -74,6 +76,7 @@ export function EditWordDialog({ word, onClose }: { word: Word; onClose: () => v
         <label className="flex flex-col gap-1 text-xs font-medium text-neutral-500">
           Meaning
           <input
+            {...noAutocorrect("edit-meaning")}
             value={meaning}
             onChange={(e) => {
               setMeaning(e.target.value);
