@@ -51,8 +51,12 @@ won't work without it), use `npm run dev` instead (a plain Vite dev server).
 
 ## Deploying
 
+The Vercel project is connected to this GitHub repo, so every push to `main` deploys to
+production automatically (other branches get preview deployments). To deploy by hand
+instead:
+
 ```sh
-vercel deploy
+vercel deploy --prod
 ```
 
 Set `GEMINI_API_KEY`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY` as environment
