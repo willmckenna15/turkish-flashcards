@@ -3,6 +3,7 @@ import { useWords } from "../lib/WordsContext";
 import { tallyWordEvents, timeFilterCutoff } from "../lib/statsFilter";
 import { TimeFilterChips } from "./TimeFilterChips";
 import type { StatsTimeFilter } from "../types";
+import { plural, useT } from "../lib/i18n";
 
 const INITIAL_ROWS = 10;
 
@@ -10,6 +11,7 @@ const INITIAL_ROWS = 10;
 // the vocab counterpart to ConceptStats.
 export function VocabStats() {
   const { words, wordEvents, sessionStart } = useWords();
+  const t = useT();
   const [filter, setFilter] = useState<StatsTimeFilter>("all");
   const [showAll, setShowAll] = useState(false);
 
@@ -45,15 +47,22 @@ export function VocabStats() {
       {rows.length === 0 ? (
         <p className="text-sm text-neutral-400">
           {attempts === 0
-            ? "No vocab graded in this period — words you get wrong will be tallied here."
-            : `Nothing got wrong in this period — ${attempts} ${attempts === 1 ? "attempt" : "attempts"}, all correct.`}
+            ? t(
+                "No vocab graded in this period — words you get wrong will be tallied here.",
+                "Bu dönemde değerlendirilen kelime yok — yanlış yaptığınız kelimeler burada sayılacak."
+              )
+            : t(
+                `Nothing got wrong in this period — ${attempts} ${plural(attempts, "attempt", "attempts")}, all correct.`,
+                `Bu dönemde hiç yanlış yok — ${attempts} denemenin hepsi doğru.`
+              )}
         </p>
       ) : (
         <>
           <p className="text-xs text-neutral-400">
-            {totalWrong} {totalWrong === 1 ? "miss" : "misses"} across {rows.length}{" "}
-            {rows.length === 1 ? "word" : "words"} · {attempts} {attempts === 1 ? "attempt" : "attempts"}{" "}
-            in total
+            {t(
+              `${totalWrong} ${plural(totalWrong, "miss", "misses")} across ${rows.length} ${plural(rows.length, "word", "words")} · ${attempts} ${plural(attempts, "attempt", "attempts")} in total`,
+              `${rows.length} kelimede ${totalWrong} yanlış · toplam ${attempts} deneme`
+            )}
           </p>
           <div className="flex flex-col gap-2">
             {visible.map((r) => {
@@ -73,7 +82,14 @@ export function VocabStats() {
                     />
                   </div>
                   <span className="w-24 shrink-0 text-right text-xs text-neutral-500">
-                    <span className="font-semibold text-rose-600">{r.wrong}×</span> wrong of {r.total}
+                    {t(
+                      <>
+                        <span className="font-semibold text-rose-600">{r.wrong}×</span> wrong of {r.total}
+                      </>,
+                      <>
+                        {r.total} denemede <span className="font-semibold text-rose-600">{r.wrong}×</span>
+                      </>
+                    )}
                   </span>
                 </div>
               );
@@ -85,7 +101,9 @@ export function VocabStats() {
               onClick={() => setShowAll((v) => !v)}
               className="self-start text-xs text-neutral-400 transition hover:text-neutral-600"
             >
-              {showAll ? "Show fewer" : `Show all ${rows.length}`}
+              {showAll
+                ? t("Show fewer", "Daha az göster")
+                : t(`Show all ${rows.length}`, `${rows.length} kelimenin hepsini göster`)}
             </button>
           )}
         </>

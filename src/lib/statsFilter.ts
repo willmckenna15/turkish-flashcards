@@ -3,13 +3,13 @@ import type { StatsTimeFilter, Word, WordEvent } from "../types";
 // Time windows shared by the stats sections and the vocab deck's
 // "words I've got wrong" filter.
 
-export const timeFilterOptions: { value: StatsTimeFilter; label: string }[] = [
-  { value: "all", label: "All-Time" },
-  { value: "month", label: "Previous Month" },
-  { value: "week", label: "Previous Week" },
-  { value: "2days", label: "Past 2 Days" },
-  { value: "today", label: "Today" },
-  { value: "session", label: "This Session" },
+export const timeFilterOptions: { value: StatsTimeFilter; label: string; labelTr: string }[] = [
+  { value: "all", label: "All-Time", labelTr: "Tüm zamanlar" },
+  { value: "month", label: "Previous Month", labelTr: "Son 1 ay" },
+  { value: "week", label: "Previous Week", labelTr: "Son 1 hafta" },
+  { value: "2days", label: "Past 2 Days", labelTr: "Son 2 gün" },
+  { value: "today", label: "Today", labelTr: "Bugün" },
+  { value: "session", label: "This Session", labelTr: "Bu oturum" },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -58,13 +58,18 @@ export function tallyWordEvents(events: WordEvent[], cutoff: number | null): Map
 // newest first so sliding right widens the net, ending at everything.
 export type AddedWindow = "today" | "week" | "month" | "3months" | "year" | "all";
 
-export const addedWindowOptions: { value: AddedWindow; label: string; days: number | null }[] = [
-  { value: "today", label: "Added today", days: 1 },
-  { value: "week", label: "Added in the last week", days: 7 },
-  { value: "month", label: "Added in the last month", days: 30 },
-  { value: "3months", label: "Added in the last 3 months", days: 90 },
-  { value: "year", label: "Added in the last year", days: 365 },
-  { value: "all", label: "Added any time", days: null },
+export const addedWindowOptions: {
+  value: AddedWindow;
+  label: string;
+  labelTr: string;
+  days: number | null;
+}[] = [
+  { value: "today", label: "Added today", labelTr: "bugün eklenen", days: 1 },
+  { value: "week", label: "Added in the last week", labelTr: "son 1 haftada eklenen", days: 7 },
+  { value: "month", label: "Added in the last month", labelTr: "son 1 ayda eklenen", days: 30 },
+  { value: "3months", label: "Added in the last 3 months", labelTr: "son 3 ayda eklenen", days: 90 },
+  { value: "year", label: "Added in the last year", labelTr: "son 1 yılda eklenen", days: 365 },
+  { value: "all", label: "Added any time", labelTr: "her zaman eklenen", days: null },
 ];
 
 // Earliest addedAt (ms) a word may have to fall inside the window, or null

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useAuth } from "../lib/AuthContext";
 import { useWords } from "../lib/WordsContext";
+import { LanguageToggle, useT } from "../lib/i18n";
 
 export type Tab = "words" | "vocab" | "grammar" | "stats";
 
@@ -12,15 +13,16 @@ interface LayoutProps {
 
 // `short` is used on phones, where the full labels wrap the tabs onto a
 // second row.
-const tabs: { id: Tab; label: string; short: string }[] = [
-  { id: "words", label: "Words", short: "Words" },
-  { id: "vocab", label: "Vocab study", short: "Vocab" },
-  { id: "grammar", label: "Grammar practice", short: "Grammar" },
-  { id: "stats", label: "Vocab stats", short: "Stats" },
+const tabs: { id: Tab; label: [string, string]; short: [string, string] }[] = [
+  { id: "words", label: ["Words", "Kelimeler"], short: ["Words", "Kelimeler"] },
+  { id: "vocab", label: ["Vocab study", "Kelime çalış"], short: ["Vocab", "Çalış"] },
+  { id: "grammar", label: ["Grammar practice", "Dilbilgisi alıştırması"], short: ["Grammar", "Dilbilgisi"] },
+  { id: "stats", label: ["Vocab stats", "Kelime istatistikleri"], short: ["Stats", "İstatistik"] },
 ];
 
 function SyncStatus() {
   const { isOnline, pendingWriteCount, syncBlockedReason } = useWords();
+  const t = useT();
 
   if (isOnline && pendingWriteCount === 0) return null;
 
@@ -41,8 +43,14 @@ function SyncStatus() {
         blocked
           ? syncBlockedReason
           : isOnline
-            ? `Syncing ${pendingWriteCount} change${pendingWriteCount === 1 ? "" : "s"}…`
-            : "Offline — changes are saved on this device and will sync once you're back online."
+            ? t(
+                `Syncing ${pendingWriteCount} change${pendingWriteCount === 1 ? "" : "s"}…`,
+                `${pendingWriteCount} değişiklik eşitleniyor…`
+              )
+            : t(
+                "Offline — changes are saved on this device and will sync once you're back online.",
+                "Çevrimdışı — değişiklikler bu cihaza kaydedilir ve tekrar çevrimiçi olunca eşitlenir."
+              )
       }
     >
       <span
@@ -51,18 +59,19 @@ function SyncStatus() {
         }`}
       />
       {blocked
-        ? `${pendingWriteCount} can't sync`
+        ? t(`${pendingWriteCount} can't sync`, `${pendingWriteCount} eşitlenemiyor`)
         : isOnline
-          ? `Syncing ${pendingWriteCount}…`
+          ? t(`Syncing ${pendingWriteCount}…`, `${pendingWriteCount} eşitleniyor…`)
           : pendingWriteCount > 0
-            ? `Offline · ${pendingWriteCount} pending`
-            : "Offline"}
+            ? t(`Offline · ${pendingWriteCount} pending`, `Çevrimdışı · ${pendingWriteCount} bekliyor`)
+            : t("Offline", "Çevrimdışı")}
     </span>
   );
 }
 
 export function Layout({ tab, onTabChange, children }: LayoutProps) {
   const { signOut } = useAuth();
+  const t = useT();
 
   return (
     <div className="min-h-screen">
@@ -74,38 +83,44 @@ export function Layout({ tab, onTabChange, children }: LayoutProps) {
               <h1 className="text-base font-semibold tracking-tight text-neutral-900">Türkçe</h1>
               <SyncStatus />
             </div>
-            <button
-              type="button"
-              onClick={signOut}
-              className="text-sm text-neutral-400 transition hover:text-neutral-700 sm:hidden"
-            >
-              Sign out
-            </button>
+            <div className="flex items-center gap-3 sm:hidden">
+              <LanguageToggle />
+              <button
+                type="button"
+                onClick={signOut}
+                className="text-sm text-neutral-400 transition hover:text-neutral-700"
+              >
+                {t("Sign out", "Çıkış yap")}
+              </button>
+            </div>
           </div>
           <div className="flex items-center justify-between gap-3 sm:justify-end">
             <nav className="flex flex-wrap gap-1">
-              {tabs.map((t) => (
+              {tabs.map((entry) => (
                 <button
-                  key={t.id}
+                  key={entry.id}
                   type="button"
-                  onClick={() => onTabChange(t.id)}
+                  onClick={() => onTabChange(entry.id)}
                   className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                    tab === t.id
+                    tab === entry.id
                       ? "bg-red-700 text-white shadow-sm shadow-red-900/20"
                       : "text-neutral-600 hover:bg-neutral-100"
                   }`}
                 >
-                  <span className="sm:hidden">{t.short}</span>
-                  <span className="hidden sm:inline">{t.label}</span>
+                  <span className="sm:hidden">{t(...entry.short)}</span>
+                  <span className="hidden sm:inline">{t(...entry.label)}</span>
                 </button>
               ))}
             </nav>
+            <div className="hidden shrink-0 sm:block">
+              <LanguageToggle />
+            </div>
             <button
               type="button"
               onClick={signOut}
               className="hidden shrink-0 text-sm text-neutral-400 transition hover:text-neutral-700 sm:block"
             >
-              Sign out
+              {t("Sign out", "Çıkış yap")}
             </button>
           </div>
         </div>

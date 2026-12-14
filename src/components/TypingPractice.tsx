@@ -7,8 +7,9 @@ import { SentenceCard as SentenceCardView } from "./SentenceCard";
 import { grammarConcepts } from "../data/grammarConcepts";
 import type { AttemptIssue, AttemptResult, IssueType, SentenceCard, Token, Word } from "../types";
 import { AnswerInput } from "./AnswerInput";
+import { useLanguage, useT } from "../lib/i18n";
+import { useConceptName } from "../data/grammarConceptsTr";
 
-const conceptNameById = new Map(grammarConcepts.map((c) => [c.id, c.name]));
 
 interface TypingPracticeProps {
   cards: SentenceCard[];
@@ -86,10 +87,10 @@ const issueStyles: Record<IssueType, string> = {
   grammar: "border-indigo-200 bg-indigo-50 text-indigo-800",
 };
 
-const issueLabels: Record<IssueType, string> = {
-  spelling: "Spelling",
-  vocabulary: "Vocabulary",
-  grammar: "Grammar",
+const issueLabels: Record<IssueType, [string, string]> = {
+  spelling: ["Spelling", "Yazım"],
+  vocabulary: ["Vocabulary", "Kelime"],
+  grammar: ["Grammar", "Dilbilgisi"],
 };
 
 const POINTS_PER_CARD = 5;
@@ -117,8 +118,11 @@ export function TypingPractice({
   onGoTo,
   onShuffle,
   onGraded,
-  emptyMessage = "No cards to practice right now.",
+  emptyMessage,
 }: TypingPracticeProps) {
+  const t = useT();
+  const { lang } = useLanguage();
+  const conceptName = useConceptName();
   const [attempt, setAttempt] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [result, setResult] = useState<AttemptResult | null>(null);
@@ -176,11 +180,16 @@ export function TypingPractice({
         currentCard.turkish,
         attempt.trim(),
         currentCard.conceptsUsed,
-        knownWords.map(toKnownWordRef)
+        knownWords.map(toKnownWordRef),
+        lang
       );
       setResult(res);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to grade attempt.");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : t("Failed to grade attempt.", "Cevap değerlendirilemedi.")
+      );
     } finally {
       setAnalysing(false);
     }
@@ -191,7 +200,13 @@ export function TypingPractice({
   async function analyseCard(index: number, entry: CardResult) {
     setAnalysingIndices((prev) => new Set(prev).add(index));
     try {
-      const res = await gradeAttempt(entry.turkish, entry.attempt, entry.conceptsUsed, entry.knownWords);
+      const res = await gradeAttempt(
+        entry.turkish,
+        entry.attempt,
+        entry.conceptsUsed,
+        entry.knownWords,
+        lang
+      );
       setSessionResults((prev) =>
         prev.map((item, i) =>
           i === index
@@ -242,7 +257,8 @@ export function TypingPractice({
           userAttempt: entry.attempt,
           conceptIds: entry.conceptsUsed,
           knownWords: entry.knownWords,
-        }))
+        })),
+        lang
       );
 
       setSessionResults((prev) => {
@@ -279,7 +295,7 @@ export function TypingPractice({
     if (!currentCard) return;
     const match = findTokenForEnglishWord(word, currentCard.tokens);
     if (!match) {
-      setOpenHint({ key, display: "No translation found." });
+      setOpenHint({ key, display: t("No translation found.", "Çeviri bulunamadı.") });
       return;
     }
     setOpenHint({ key, display: match.token.lemma ?? match.token.text });
@@ -368,7 +384,10 @@ export function TypingPractice({
     const conceptRows = Array.from(conceptTally.entries())
       .map(([conceptId, stats]) => ({
         id: conceptId,
-        name: conceptNameById.get(conceptId) ?? conceptId,
+        name: (() => {
+          const concept = grammarConcepts.find((c) => c.id === conceptId);
+          return concept ? conceptName(concept) : conceptId;
+        })(),
         ...stats,
       }))
       .filter((c) => c.missed > 0)
@@ -378,12 +397,12 @@ export function TypingPractice({
       <div className="flex w-full max-w-md flex-col gap-4">
         <div className="rounded-2xl border border-neutral-200 bg-white p-6 text-center shadow-md shadow-neutral-900/5">
           <h2 className="text-sm font-medium uppercase tracking-wide text-neutral-400">
-            Session complete
+            {t("Session complete", "Oturum tamamlandı")}
           </h2>
           <p className="mt-1 text-3xl font-semibold text-neutral-800">
             {score} / {maxScore}
           </p>
-          <p className="mt-1 text-xs text-neutral-400">{POINTS_PER_CARD} marks per card</p>
+          <p className="mt-1 text-xs text-neutral-400">{t(`${POINTS_PER_CARD} marks per card`, `Kart başına ${POINTS_PER_CARD} puan`)}</p>
         </div>
 
         {analysingIndices.size === 0 && pendingCount > 0 && (
@@ -392,25 +411,25 @@ export function TypingPractice({
             onClick={() => analyseAllPending(sessionResults)}
             className="rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-700 shadow-sm shadow-neutral-900/5 transition hover:bg-neutral-50"
           >
-            Analyse all ({pendingCount})
+            {t(`Analyse all (${pendingCount})`, `Hepsini incele (${pendingCount})`)}
           </button>
         )}
 
         {analysingIndices.size > 0 && (
-          <p className="text-center text-xs text-neutral-400">Analysing answers…</p>
+          <p className="text-center text-xs text-neutral-400">{t("Analysing answers…", "Cevaplar inceleniyor…")}</p>
         )}
 
         {conceptRows.length > 0 && (
           <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm shadow-neutral-900/5">
             <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-400">
-              Grammar concepts you struggled with
+              {t("Grammar concepts you struggled with", "Zorlandığınız dilbilgisi konuları")}
             </h3>
             <div className="flex flex-col gap-1.5">
               {conceptRows.map((c) => (
                 <div key={c.id} className="flex items-center justify-between gap-2 text-sm">
                   <span className="text-neutral-700">{c.name}</span>
                   <span className="text-xs text-indigo-700">
-                    missed {c.missed}/{c.total}
+                    {t(`missed ${c.missed}/${c.total}`, `${c.total} denemede ${c.missed} yanlış`)}
                   </span>
                 </div>
               ))}
@@ -428,10 +447,10 @@ export function TypingPractice({
             // correct answer "Partially correct".
             const label =
               r.score === POINTS_PER_CARD
-                ? "Correct"
+                ? t("Correct", "Doğru")
                 : r.score === 0
-                  ? "Incorrect"
-                  : "Partially correct";
+                  ? t("Incorrect", "Yanlış")
+                  : t("Partially correct", "Kısmen doğru");
             const styles =
               r.score === POINTS_PER_CARD
                 ? "border-emerald-200 bg-emerald-50 text-emerald-800"
@@ -444,28 +463,29 @@ export function TypingPractice({
                   <span className="font-medium">
                     {label} · {r.score}/{POINTS_PER_CARD}
                   </span>
-                  {isAnalysing && <span className="text-xs opacity-70">Analysing…</span>}
+                  {isAnalysing && <span className="text-xs opacity-70">{t("Analysing…", "İnceleniyor…")}</span>}
                   {!isAnalysing && needsAnalysis && (
                     <button
                       type="button"
                       onClick={() => analyseCard(i, r)}
                       className="text-xs font-medium underline underline-offset-2 opacity-80 transition hover:opacity-100"
                     >
-                      Analyse
+                      {t("Analyse", "İncele")}
                     </button>
                   )}
                 </div>
                 <p className="mt-1 text-neutral-700">{r.english}</p>
                 <p className="mt-1 text-xs">
-                  Your answer: <span className="italic">{r.attempt || "(blank)"}</span>
+                  {t("Your answer", "Cevabınız")}:{" "}
+                  <span className="italic">{r.attempt || t("(blank)", "(boş)")}</span>
                 </p>
                 <p className="text-xs">
-                  Correct answer: <span className="italic">{r.turkish}</span>
+                  {t("Correct answer", "Doğru cevap")}: <span className="italic">{r.turkish}</span>
                 </p>
 
                 {!r.analysed && r.missing.length > 0 && (
                   <p className="mt-1 text-xs opacity-80">
-                    Missing: {r.missing.join(", ")}
+                    {t("Missing", "Eksik")}: {r.missing.join(", ")}
                   </p>
                 )}
                 {r.analysed && r.issues && r.issues.length > 0 && (
@@ -477,7 +497,7 @@ export function TypingPractice({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[10px] font-medium uppercase tracking-wide">
-                            {issueLabels[issue.type]}
+                            {t(...issueLabels[issue.type])}
                           </span>
                           <span>
                             "{issue.userText}" → "{issue.expectedText}"
@@ -498,7 +518,7 @@ export function TypingPractice({
           onClick={handleRestart}
           className="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white shadow-sm shadow-red-900/20 transition hover:bg-red-800"
         >
-          Practice again
+          {t("Practice again", "Tekrar çalış")}
         </button>
       </div>
     );
@@ -507,7 +527,7 @@ export function TypingPractice({
   if (cards.length === 0 || !currentCard) {
     return (
       <div className="rounded-xl border border-dashed border-neutral-300 bg-white/60 p-10 text-center text-neutral-500">
-        {emptyMessage}
+        {emptyMessage ?? t("No cards to practice right now.", "Şu anda çalışılacak kart yok.")}
       </div>
     );
   }
@@ -515,7 +535,7 @@ export function TypingPractice({
   return (
     <div className="flex flex-col items-center gap-4">
       <p className="text-xs font-medium uppercase tracking-wide text-neutral-400">
-        Card {safeIndex + 1} of {cards.length}
+        {t(`Card ${safeIndex + 1} of ${cards.length}`, `Kart ${safeIndex + 1} / ${cards.length}`)}
       </p>
 
       <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-md shadow-neutral-900/5">
@@ -523,7 +543,10 @@ export function TypingPractice({
           {renderEnglishPrompt(currentCard.english)}
         </p>
         <p className="mb-4 text-center text-xs text-neutral-400">
-          Click a word if you're unsure of its translation.
+          {t(
+            "Click a word if you're unsure of its translation.",
+            "Çevirisinden emin olmadığınız kelimeye tıklayın."
+          )}
         </p>
 
         {openHint && (
@@ -538,7 +561,7 @@ export function TypingPractice({
             onValueChange={setAttempt}
             onKeyDown={swapTurkishLetterOnTab}
             disabled={submitted}
-            placeholder="Type the Turkish sentence…"
+            placeholder={t("Type the Turkish sentence…", "Türkçe cümleyi yazın…")}
             className="rounded-md border border-neutral-300 px-3 py-2 text-base outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-600/20 disabled:bg-neutral-50"
           />
           {!submitted && (
@@ -547,7 +570,7 @@ export function TypingPractice({
               disabled={!attempt.trim()}
               className="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white shadow-sm shadow-red-900/20 transition hover:bg-red-800 disabled:opacity-50"
             >
-              Check answer
+              {t("Check answer", "Cevabı kontrol et")}
             </button>
           )}
         </form>
@@ -558,7 +581,7 @@ export function TypingPractice({
           <div className="mt-4 flex flex-col gap-3">
             <div>
               <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-neutral-400">
-                Correct answer
+                {t("Correct answer", "Doğru cevap")}
               </h3>
               <div className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-3">
                 <SentenceCardView card={currentCard} showTurkish />
@@ -572,7 +595,7 @@ export function TypingPractice({
                 disabled={analysing}
                 className="rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-700 transition hover:bg-neutral-50 disabled:opacity-50"
               >
-                {analysing ? "Analysing…" : "Analyse errors"}
+                {analysing ? t("Analysing…", "İnceleniyor…") : t("Analyse errors", "Hataları incele")}
               </button>
             )}
 
@@ -583,7 +606,9 @@ export function TypingPractice({
                     result.correct ? "text-emerald-700" : "text-neutral-700"
                   }`}
                 >
-                  {result.correct ? "Correct." : "Not quite — see the notes below."}
+                  {result.correct
+                    ? t("Correct.", "Doğru.")
+                    : t("Not quite — see the notes below.", "Tam değil — aşağıdaki notlara bakın.")}
                 </p>
 
                 {result.issues.length > 0 && (
@@ -595,7 +620,7 @@ export function TypingPractice({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-medium uppercase tracking-wide">
-                            {issueLabels[issue.type]}
+                            {t(...issueLabels[issue.type])}
                           </span>
                           <span className="text-xs">
                             "{issue.userText}" → "{issue.expectedText}"
@@ -614,7 +639,7 @@ export function TypingPractice({
               onClick={handleNext}
               className="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white shadow-sm shadow-red-900/20 transition hover:bg-red-800"
             >
-              Next
+              {t("Next", "Sonraki")}
             </button>
           </div>
         )}
@@ -626,21 +651,21 @@ export function TypingPractice({
           className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
           onClick={() => onGoTo(safeIndex - 1)}
         >
-          Prev
+          {t("Prev", "Önceki")}
         </button>
         <button
           type="button"
           className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
           onClick={handleRestart}
         >
-          Shuffle
+          {t("Shuffle", "Karıştır")}
         </button>
         <button
           type="button"
           className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
           onClick={() => onGoTo(safeIndex + 1)}
         >
-          Next
+          {t("Next", "Sonraki")}
         </button>
       </div>
     </div>

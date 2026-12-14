@@ -3,12 +3,14 @@ import { DuplicateWordError, useWords } from "../lib/WordsContext";
 import { normalizeTerm } from "../lib/normalizeTerm";
 import type { Word } from "../types";
 import { noAutocorrect } from "../lib/noAutocorrect";
+import { useT } from "../lib/i18n";
 
 // How long the "word already exists" pop-up stays before dismissing itself.
 const DUPLICATE_NOTICE_MS = 3500;
 
 export function WordList() {
   const { words, findEntry, addWord, removeWord } = useWords();
+  const t = useT();
   const [term, setTerm] = useState("");
   const [meaning, setMeaning] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -70,7 +72,7 @@ export function WordList() {
         className="flex flex-wrap items-end gap-3 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm shadow-neutral-900/5"
       >
         <div className="relative flex flex-1 flex-col gap-1">
-          <label className="text-xs font-medium text-neutral-500">Turkish</label>
+          <label className="text-xs font-medium text-neutral-500">{t("Turkish", "Türkçe")}</label>
           <input
             {...noAutocorrect("word-term")}
             value={term}
@@ -78,7 +80,7 @@ export function WordList() {
               setTerm(e.target.value);
               setDuplicate(null);
             }}
-            placeholder="e.g. ev"
+            placeholder={t("e.g. ev", "ör. ev")}
             aria-invalid={duplicate ? true : undefined}
             aria-describedby={duplicate ? "word-duplicate-note" : undefined}
             className={`rounded-md border px-3 py-2 text-base outline-none transition focus:ring-2 ${
@@ -93,18 +95,19 @@ export function WordList() {
               role="alert"
               className="absolute left-0 top-full z-10 mt-1.5 animate-pop-in rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 shadow-sm shadow-rose-900/10"
             >
-              <span className="font-medium">Word already exists</span> — {duplicate.term} ·{" "}
+              <span className="font-medium">{t("Word already exists", "Bu kelime zaten var")}</span> —{" "}
+              {duplicate.term} ·{" "}
               {duplicate.meaning}
             </div>
           )}
         </div>
         <div className="flex flex-1 flex-col gap-1">
-          <label className="text-xs font-medium text-neutral-500">Meaning</label>
+          <label className="text-xs font-medium text-neutral-500">{t("Meaning", "Anlamı")}</label>
           <input
             {...noAutocorrect("word-meaning")}
             value={meaning}
             onChange={(e) => setMeaning(e.target.value)}
-            placeholder="e.g. house"
+            placeholder={t("e.g. house", "ör. house")}
             className="rounded-md border border-neutral-300 px-3 py-2 text-base outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-600/20"
           />
         </div>
@@ -113,13 +116,13 @@ export function WordList() {
           disabled={submitting}
           className="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white shadow-sm shadow-red-900/20 transition hover:bg-red-800 disabled:opacity-50"
         >
-          Add
+          {t("Add", "Ekle")}
         </button>
       </form>
 
       {words.length === 0 ? (
         <p className="rounded-xl border border-dashed border-neutral-300 bg-white/60 p-8 text-center text-sm text-neutral-500">
-          No words yet — add your first one above.
+          {t("No words yet — add your first one above.", "Henüz kelime yok — ilkini yukarıdan ekleyin.")}
         </p>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm shadow-neutral-900/5">
@@ -130,14 +133,14 @@ export function WordList() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search Turkish or meaning…"
-                aria-label="Search words"
+                placeholder={t("Search Turkish or meaning…", "Türkçe kelimede veya anlamda ara…")}
+                aria-label={t("Search words", "Kelimelerde ara")}
                 className="w-full rounded-md border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-sm outline-none transition placeholder:text-neutral-400 focus:border-red-600 focus:bg-white focus:ring-2 focus:ring-red-600/20"
               />
               {query && (
                 <button
                   type="button"
-                  aria-label="Clear search"
+                  aria-label={t("Clear search", "Aramayı temizle")}
                   onClick={() => setQuery("")}
                   className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1 text-neutral-400 transition hover:text-neutral-600"
                 >
@@ -146,15 +149,17 @@ export function WordList() {
               )}
             </div>
             <span className="shrink-0 text-xs text-neutral-400">
-              {query ? `${visible.length} of ${words.length}` : `${words.length} words`}
+              {query
+                ? t(`${visible.length} of ${words.length}`, `${visible.length} / ${words.length}`)
+                : t(`${words.length} words`, `${words.length} kelime`)}
             </span>
           </div>
           <table className="w-full text-left text-sm">
             <thead className="bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
               <tr>
-                <th className="px-4 py-2 font-medium">Turkish</th>
-                <th className="px-4 py-2 font-medium">Meaning</th>
-                <th className="px-4 py-2 font-medium">Status</th>
+                <th className="px-4 py-2 font-medium">{t("Turkish", "Türkçe")}</th>
+                <th className="px-4 py-2 font-medium">{t("Meaning", "Anlamı")}</th>
+                <th className="px-4 py-2 font-medium">{t("Status", "Durum")}</th>
                 <th className="px-4 py-2" />
               </tr>
             </thead>
@@ -162,7 +167,7 @@ export function WordList() {
               {visible.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="px-4 py-8 text-center text-sm text-neutral-500">
-                    No words match “{query.trim()}”.
+                    {t(`No words match “${query.trim()}”.`, `“${query.trim()}” ile eşleşen kelime yok.`)}
                   </td>
                 </tr>
               ) : (
@@ -176,7 +181,7 @@ export function WordList() {
                       <td className="px-4 py-2">
                         {w.needsReview && (
                           <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
-                            Needs review
+                            {t("Needs review", "Tekrar gerekli")}
                           </span>
                         )}
                       </td>
@@ -186,14 +191,14 @@ export function WordList() {
                           onClick={() => setEditingId(w.id)}
                           className="text-xs text-neutral-400 transition hover:text-red-700"
                         >
-                          Edit
+                          {t("Edit", "Düzenle")}
                         </button>
                         <button
                           type="button"
                           onClick={() => removeWord(w.id)}
                           className="text-xs text-neutral-400 transition hover:text-rose-600"
                         >
-                          Remove
+                          {t("Remove", "Sil")}
                         </button>
                       </td>
                     </tr>
@@ -213,6 +218,7 @@ export function WordList() {
 // whole list.
 function EditRow({ word, onDone }: { word: Word; onDone: () => void }) {
   const { updateWord } = useWords();
+  const t = useT();
   const [draftTerm, setDraftTerm] = useState(word.term);
   const [draftMeaning, setDraftMeaning] = useState(word.meaning);
   const [error, setError] = useState<string | null>(null);
@@ -233,7 +239,12 @@ function EditRow({ word, onDone }: { word: Word; onDone: () => void }) {
       onDone();
     } catch (err) {
       if (err instanceof DuplicateWordError) {
-        setError(`Word already exists — ${err.existing.term} · ${err.existing.meaning}`);
+        setError(
+          t(
+            `Word already exists — ${err.existing.term} · ${err.existing.meaning}`,
+            `Bu kelime zaten var — ${err.existing.term} · ${err.existing.meaning}`
+          )
+        );
       } else {
         throw err;
       }
@@ -270,7 +281,7 @@ function EditRow({ word, onDone }: { word: Word; onDone: () => void }) {
             setError(null);
           }}
           onKeyDown={handleKeyDown}
-          aria-label="Turkish"
+          aria-label={t("Turkish", "Türkçe")}
           className={editInputClass}
         />
         {error && (
@@ -285,14 +296,14 @@ function EditRow({ word, onDone }: { word: Word; onDone: () => void }) {
           value={draftMeaning}
           onChange={(e) => setDraftMeaning(e.target.value)}
           onKeyDown={handleKeyDown}
-          aria-label="Meaning"
+          aria-label={t("Meaning", "Anlamı")}
           className={editInputClass}
         />
       </td>
       <td className="px-4 py-2 align-top">
         {word.needsReview && (
           <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
-            Needs review
+            {t("Needs review", "Tekrar gerekli")}
           </span>
         )}
       </td>
@@ -303,14 +314,14 @@ function EditRow({ word, onDone }: { word: Word; onDone: () => void }) {
           disabled={!canSave || saving}
           className="text-xs font-medium text-red-700 transition hover:text-red-800 disabled:opacity-40"
         >
-          Save
+          {t("Save", "Kaydet")}
         </button>
         <button
           type="button"
           onClick={onDone}
           className="text-xs text-neutral-400 transition hover:text-neutral-600"
         >
-          Cancel
+          {t("Cancel", "İptal")}
         </button>
       </td>
     </tr>

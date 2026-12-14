@@ -4,9 +4,13 @@ import { grammarConcepts } from "../data/grammarConcepts";
 import { timeFilterCutoff } from "../lib/statsFilter";
 import { TimeFilterChips } from "./TimeFilterChips";
 import type { StatsTimeFilter } from "../types";
+import { useT } from "../lib/i18n";
+import { useConceptName } from "../data/grammarConceptsTr";
 
 export function ConceptStats() {
   const { conceptEvents, sessionStart } = useWords();
+  const t = useT();
+  const conceptName = useConceptName();
   const [filter, setFilter] = useState<StatsTimeFilter>("all");
 
   const cutoff = useMemo(() => timeFilterCutoff(filter, sessionStart), [filter, sessionStart]);
@@ -37,14 +41,14 @@ export function ConceptStats() {
         const missRate = total > 0 ? counts.incorrect / total : 0;
         return {
           id: conceptId,
-          name: concept?.name ?? conceptId,
+          name: concept ? conceptName(concept) : conceptId,
           total,
           missRate,
         };
       })
       .filter((r) => r.total > 0)
       .sort((a, b) => b.missRate - a.missRate);
-  }, [conceptEvents, cutoff]);
+  }, [conceptEvents, cutoff, conceptName]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -52,7 +56,10 @@ export function ConceptStats() {
 
       {rows.length === 0 ? (
         <p className="text-sm text-neutral-400">
-          No grammar practice recorded in this period — miss rates will show up here once you grade some sentences.
+          {t(
+            "No grammar practice recorded in this period — miss rates will show up here once you grade some sentences.",
+            "Bu dönemde dilbilgisi alıştırması yok — birkaç cümle değerlendirdiğinizde hata oranları burada görünecek."
+          )}
         </p>
       ) : (
         <div className="flex flex-col gap-2">
@@ -68,7 +75,7 @@ export function ConceptStats() {
                 />
               </div>
               <span className="w-16 shrink-0 text-right text-xs text-neutral-400">
-                {Math.round(r.missRate * 100)}% miss
+                {t(`${Math.round(r.missRate * 100)}% miss`, `%${Math.round(r.missRate * 100)} hata`)}
               </span>
             </div>
           ))}

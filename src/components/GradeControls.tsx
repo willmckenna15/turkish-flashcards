@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useT } from "../lib/i18n";
 
 export interface WrongReason {
   value: string;
@@ -14,11 +15,12 @@ interface GradeControlsProps {
 
 export function GradeControls({ disabled, wrongReasons, onCorrect, onWrong }: GradeControlsProps) {
   const [pickingReason, setPickingReason] = useState(false);
+  const t = useT();
 
   if (pickingReason && wrongReasons) {
     return (
       <div className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
-        <p className="text-xs font-medium text-neutral-500">What went wrong?</p>
+        <p className="text-xs font-medium text-neutral-500">{t("What went wrong?", "Ne yanlış gitti?")}</p>
         <div className="flex flex-wrap gap-2">
           {wrongReasons.map((r) => (
             <button
@@ -39,7 +41,7 @@ export function GradeControls({ disabled, wrongReasons, onCorrect, onWrong }: Gr
           className="self-start text-xs text-neutral-400 hover:text-neutral-600"
           onClick={() => setPickingReason(false)}
         >
-          Cancel
+          {t("Cancel", "İptal")}
         </button>
       </div>
     );
@@ -53,7 +55,7 @@ export function GradeControls({ disabled, wrongReasons, onCorrect, onWrong }: Gr
         className="rounded-md border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700 transition hover:-translate-y-0.5 hover:border-rose-300 hover:bg-rose-100 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
         onClick={() => (wrongReasons ? setPickingReason(true) : onWrong())}
       >
-        Wrong
+        {t("Wrong", "Yanlış")}
       </button>
       <button
         type="button"
@@ -61,7 +63,7 @@ export function GradeControls({ disabled, wrongReasons, onCorrect, onWrong }: Gr
         className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 transition hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-100 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
         onClick={onCorrect}
       >
-        Right
+        {t("Right", "Doğru")}
       </button>
     </div>
   );

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { grammarConcepts, grammarConceptCategories } from "../data/grammarConcepts";
 import type { FrontSide, StudyScope } from "../types";
 import { ScopeToggle } from "./ScopeToggle";
+import { useT } from "../lib/i18n";
+import { useCategoryName, useConceptName } from "../data/grammarConceptsTr";
 
 interface GrammarPickerProps {
   selectedConceptIds: string[];
@@ -43,6 +45,9 @@ export function GrammarPicker({
   isOnline,
 }: GrammarPickerProps) {
   const [openCategory, setOpenCategory] = useState<string | null>(null);
+  const t = useT();
+  const conceptName = useConceptName();
+  const categoryName = useCategoryName();
 
   return (
     <div className="flex flex-col gap-6">
@@ -57,7 +62,7 @@ export function GrammarPicker({
             }`}
             onClick={() => onFrontSideChange("turkish")}
           >
-            Turkish → English
+            {t("Turkish → English", "Türkçe → İngilizce")}
           </button>
           <button
             type="button"
@@ -66,7 +71,7 @@ export function GrammarPicker({
             }`}
             onClick={() => onFrontSideChange("english")}
           >
-            English → Turkish
+            {t("English → Turkish", "İngilizce → Türkçe")}
           </button>
         </div>
       </div>
@@ -88,7 +93,7 @@ export function GrammarPicker({
                 className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition hover:bg-neutral-50"
               >
                 <span className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-neutral-700">{category}</span>
+                  <span className="text-sm font-medium text-neutral-700">{categoryName(category)}</span>
                   {selectedCount > 0 && (
                     <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
                       {selectedCount}
@@ -96,7 +101,7 @@ export function GrammarPicker({
                   )}
                   {focusCount > 0 && (
                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
-                      {focusCount} focus
+                      {t(`${focusCount} focus`, `${focusCount} odak`)}
                     </span>
                   )}
                 </span>
@@ -138,7 +143,7 @@ export function GrammarPicker({
                             onClick={() => onToggleConcept(concept.id)}
                             className="px-3 py-1.5"
                           >
-                            {concept.name}
+                            {conceptName(concept)}
                           </button>
                           {selected && (
                             <button
@@ -146,8 +151,14 @@ export function GrammarPicker({
                               onClick={() => onToggleFocus(concept.id)}
                               title={
                                 focused
-                                  ? "Focused — every generated sentence will use this concept. Click to unfocus."
-                                  : "Make this a focus concept — every generated sentence will be required to use it."
+                                  ? t(
+                                      "Focused — every generated sentence will use this concept. Click to unfocus.",
+                                      "Odakta — üretilen her cümle bu konuyu kullanacak. Odaktan çıkarmak için tıklayın."
+                                    )
+                                  : t(
+                                      "Make this a focus concept — every generated sentence will be required to use it.",
+                                      "Bunu odak konu yapın — üretilen her cümlenin bu konuyu kullanması gerekecek."
+                                    )
                               }
                               className={`flex items-center border-l px-2 transition ${
                                 focused
@@ -175,8 +186,10 @@ export function GrammarPicker({
                     })}
                   </div>
                   <p className="text-xs text-neutral-400">
-                    Click the star on a selected concept to focus it — every generated sentence
-                    will be required to use every focused concept, instead of just being eligible to.
+                    {t(
+                      "Click the star on a selected concept to focus it — every generated sentence will be required to use every focused concept, instead of just being eligible to.",
+                      "Seçili bir konuyu odağa almak için yıldızına tıklayın — üretilen her cümle, yalnızca kullanabilmek yerine odaktaki her konuyu kullanmak zorunda olacak."
+                    )}
                   </p>
                 </div>
               )}
@@ -187,9 +200,12 @@ export function GrammarPicker({
 
       <div className="flex flex-col gap-2 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm shadow-neutral-900/5">
         <div className="flex items-center justify-between gap-3 text-sm text-neutral-600">
-          <label htmlFor="known-percentage-slider">Vocabulary mix</label>
+          <label htmlFor="known-percentage-slider">{t("Vocabulary mix", "Kelime karışımı")}</label>
           <span className="font-medium text-neutral-800">
-            {knownPercentage}% from your list / {100 - knownPercentage}% new
+            {t(
+              `${knownPercentage}% from your list / ${100 - knownPercentage}% new`,
+              `%${knownPercentage} listenizden / %${100 - knownPercentage} yeni`
+            )}
           </span>
         </div>
         <input
@@ -203,14 +219,16 @@ export function GrammarPicker({
           className="w-full accent-red-700"
         />
         <p className="text-xs text-neutral-400">
-          Roughly what share of the words in each generated sentence come from your word list; the
-          rest are words you haven't saved yet (marked with a dotted underline).
+          {t(
+            "Roughly what share of the words in each generated sentence come from your word list; the rest are words you haven't saved yet (marked with a dotted underline).",
+            "Üretilen her cümledeki kelimelerin yaklaşık ne kadarının kelime listenizden geleceği; geri kalanı henüz kaydetmediğiniz kelimelerdir (noktalı alt çizgiyle gösterilir)."
+          )}
         </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2 text-sm text-neutral-600">
-          Sentences
+          {t("Sentences", "Cümle sayısı")}
           <input
             type="number"
             min={1}
@@ -227,19 +245,23 @@ export function GrammarPicker({
           onClick={onGenerate}
           className="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white shadow-sm shadow-red-900/20 transition hover:bg-red-800 disabled:opacity-50"
         >
-          {generating ? "Generating…" : "Generate sentences"}
+          {generating ? t("Generating…", "Üretiliyor…") : t("Generate sentences", "Cümle üret")}
         </button>
       </div>
 
       {!isOnline && (
         <p className="text-sm text-neutral-500">
-          Grammar Practice needs a connection to generate sentences — you're currently offline.
-          Vocab Study still works offline.
+          {t(
+            "Grammar Practice needs a connection to generate sentences — you're currently offline. Vocab Study still works offline.",
+            "Dilbilgisi alıştırması cümle üretmek için internet bağlantısı gerektirir — şu anda çevrimdışısınız. Kelime çalışması çevrimdışı da çalışır."
+          )}
         </p>
       )}
 
       {generating && (
-        <p className="text-xs text-neutral-500">Can take up to 2 minutes to generate sentences.</p>
+        <p className="text-xs text-neutral-500">
+          {t("Can take up to 2 minutes to generate sentences.", "Cümle üretmek 2 dakikaya kadar sürebilir.")}
+        </p>
       )}
 
       {error && <p className="text-sm text-rose-600">{error}</p>}

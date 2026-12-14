@@ -38,12 +38,13 @@ export async function gradeAttempt(
   targetSentence: string,
   userAttempt: string,
   conceptIds: string[],
-  knownWords: KnownWordRef[]
+  knownWords: KnownWordRef[],
+  noteLanguage: "en" | "tr" = "en"
 ): Promise<AttemptResult> {
   const res = await fetch("/api/grade-attempt", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ targetSentence, userAttempt, conceptIds, knownWords }),
+    body: JSON.stringify({ targetSentence, userAttempt, conceptIds, knownWords, noteLanguage }),
   });
 
   if (!res.ok) {
@@ -64,11 +65,14 @@ export interface GradeAttemptInput {
 // Grades several attempts in a single Gemini call — used to analyse a whole
 // finished session's worth of answers at once instead of firing one request
 // per card, which burns through the free-tier quota much faster.
-export async function gradeAttemptsBatch(attempts: GradeAttemptInput[]): Promise<AttemptResult[]> {
+export async function gradeAttemptsBatch(
+  attempts: GradeAttemptInput[],
+  noteLanguage: "en" | "tr" = "en"
+): Promise<AttemptResult[]> {
   const res = await fetch("/api/grade-attempt", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ attempts }),
+    body: JSON.stringify({ attempts, noteLanguage }),
   });
 
   if (!res.ok) {

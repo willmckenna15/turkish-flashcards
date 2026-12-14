@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useWords } from "../lib/WordsContext";
 import type { Word } from "../types";
 import { noAutocorrect } from "../lib/noAutocorrect";
+import { useT } from "../lib/i18n";
 
 // Edits a word from the study card itself, so a wrong or incomplete meaning
 // can be fixed the moment it's noticed rather than after a trip to the Words
@@ -12,6 +13,7 @@ export function EditWordDialog({ word, onClose }: { word: Word; onClose: () => v
   const [meaning, setMeaning] = useState(word.meaning);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -32,7 +34,12 @@ export function EditWordDialog({ word, onClose }: { word: Word; onClose: () => v
     }
     const clash = findEntry(term.trim(), meaning.trim());
     if (clash && clash.id !== word.id) {
-      setError(`Already in your list — ${clash.term} · ${clash.meaning}`);
+      setError(
+        t(
+          `Already in your list — ${clash.term} · ${clash.meaning}`,
+          `Listenizde zaten var — ${clash.term} · ${clash.meaning}`
+        )
+      );
       return;
     }
     // Applied locally straight away; the sync to Supabase finishes (or
@@ -58,10 +65,10 @@ export function EditWordDialog({ word, onClose }: { word: Word; onClose: () => v
         className="flex w-full max-w-sm animate-pop-in flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-5 shadow-2xl shadow-neutral-900/20"
       >
         <h2 id="edit-word-title" className="text-base font-semibold text-neutral-900">
-          Edit word
+          {t("Edit word", "Kelimeyi düzenle")}
         </h2>
         <label className="flex flex-col gap-1 text-xs font-medium text-neutral-500">
-          Turkish
+          {t("Turkish", "Türkçe")}
           <input
             {...noAutocorrect("edit-term")}
             autoFocus
@@ -74,7 +81,7 @@ export function EditWordDialog({ word, onClose }: { word: Word; onClose: () => v
           />
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium text-neutral-500">
-          Meaning
+          {t("Meaning", "Anlamı")}
           <input
             {...noAutocorrect("edit-meaning")}
             value={meaning}
@@ -85,7 +92,10 @@ export function EditWordDialog({ word, onClose }: { word: Word; onClose: () => v
             className={inputClass}
           />
           <span className="font-normal text-neutral-400">
-            Separate alternatives with commas — typing any one of them counts.
+            {t(
+              "Separate alternatives with commas — typing any one of them counts.",
+              "Alternatifleri virgülle ayırın — herhangi birini yazmak doğru sayılır."
+            )}
           </span>
         </label>
         {error && (
@@ -103,7 +113,7 @@ export function EditWordDialog({ word, onClose }: { word: Word; onClose: () => v
               }}
               className="rounded-md bg-rose-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-rose-700"
             >
-              Really delete?
+              {t("Really delete?", "Silinsin mi?")}
             </button>
           ) : (
             <button
@@ -111,7 +121,7 @@ export function EditWordDialog({ word, onClose }: { word: Word; onClose: () => v
               onClick={() => setConfirmDelete(true)}
               className="rounded-md px-2 py-2 text-sm text-neutral-400 transition hover:text-rose-700"
             >
-              Delete
+              {t("Delete", "Sil")}
             </button>
           )}
           <span className="flex-1" />
@@ -120,14 +130,14 @@ export function EditWordDialog({ word, onClose }: { word: Word; onClose: () => v
             onClick={onClose}
             className="rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-600 transition hover:bg-neutral-50"
           >
-            Cancel
+            {t("Cancel", "İptal")}
           </button>
           <button
             type="submit"
             disabled={!canSave}
             className="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white shadow-sm shadow-red-900/20 transition hover:bg-red-800 disabled:opacity-50"
           >
-            Save
+            {t("Save", "Kaydet")}
           </button>
         </div>
       </form>

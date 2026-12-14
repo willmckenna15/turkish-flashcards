@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { GameState } from "../lib/gamify";
+import { useT } from "../lib/i18n";
 
 interface GameBarProps {
   game: GameState;
@@ -14,6 +15,7 @@ interface GameBarProps {
 // the live combo / XP, with a "+20" that floats up after each right answer.
 export function GameBar({ game, streakDays, practisedToday, todayCount, session }: GameBarProps) {
   const { combo, multiplier, xp, goal, lastGain, best } = game;
+  const t = useT();
   const progress = Math.min(1, todayCount / goal);
   const goalMet = todayCount >= goal;
 
@@ -41,27 +43,30 @@ export function GameBar({ game, streakDays, practisedToday, todayCount, session 
           }`}
           title={
             practisedToday
-              ? `${streakDays}-day streak — you've practised today`
+              ? t(`${streakDays}-day streak — you've practised today`, `${streakDays} günlük seri — bugün çalıştınız`)
               : streakDays > 0
-                ? `${streakDays}-day streak — answer a card today to keep it going`
-                : "Answer a card today to start a streak"
+                ? t(
+                    `${streakDays}-day streak — answer a card today to keep it going`,
+                    `${streakDays} günlük seri — devam ettirmek için bugün bir kart cevaplayın`
+                  )
+                : t("Answer a card today to start a streak", "Seri başlatmak için bugün bir kart cevaplayın")
           }
         >
           <span aria-hidden="true" className={practisedToday ? "" : "grayscale"}>
             🔥
           </span>
           {streakDays}
-          <span className="sr-only">day streak</span>
+          <span className="sr-only">{t("day streak", "günlük seri")}</span>
         </span>
 
         <button
           type="button"
           onClick={game.cycleGoal}
-          title="Today's goal — tap to change it"
+          title={t("Today's goal — tap to change it", "Bugünün hedefi — değiştirmek için dokunun")}
           className="flex min-w-0 flex-1 flex-col gap-1 text-left"
         >
           <span className="flex justify-between text-[11px] font-medium text-neutral-500 tabular-nums">
-            <span>{goalMet ? "Goal done ✓" : "Today's goal"}</span>
+            <span>{goalMet ? t("Goal done ✓", "Hedef tamam ✓") : t("Today's goal", "Bugünün hedefi")}</span>
             <span>
               {todayCount}/{goal}
             </span>
@@ -80,7 +85,10 @@ export function GameBar({ game, streakDays, practisedToday, todayCount, session 
 
         <span
           className="flex shrink-0 flex-col items-end leading-tight"
-          title={`Combo ${combo} (best ${best}) — every 5 in a row raises the multiplier`}
+          title={t(
+            `Combo ${combo} (best ${best}) — every 5 in a row raises the multiplier`,
+            `Seri ${combo} (en iyi ${best}) — art arda her 5 doğru çarpanı artırır`
+          )}
         >
           <span
             className={`text-xs font-semibold tabular-nums ${
@@ -110,7 +118,10 @@ export function GameBar({ game, streakDays, practisedToday, todayCount, session 
           role="status"
           className="pointer-events-none absolute inset-x-0 -bottom-9 z-10 mx-auto w-fit animate-toast rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white shadow-md"
         >
-          {lastGain.combo} in a row — ×{lastGain.levelUp} points!
+          {t(
+            `${lastGain.combo} in a row — ×${lastGain.levelUp} points!`,
+            `Art arda ${lastGain.combo} — ×${lastGain.levelUp} puan!`
+          )}
         </p>
       )}
 
@@ -119,7 +130,7 @@ export function GameBar({ game, streakDays, practisedToday, todayCount, session 
           role="status"
           className="pointer-events-none absolute inset-x-0 -bottom-9 z-10 mx-auto w-fit animate-toast rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white shadow-md"
         >
-          🎉 Daily goal reached — {goal} words!
+          🎉 {t(`Daily goal reached — ${goal} words!`, `Günlük hedefe ulaştınız — ${goal} kelime!`)}
         </p>
       )}
     </div>

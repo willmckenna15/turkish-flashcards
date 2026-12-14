@@ -1,4 +1,5 @@
 import type { StudyScope } from "../types";
+import { useT } from "../lib/i18n";
 
 interface ScopeToggleProps {
   scope: StudyScope;
@@ -7,6 +8,7 @@ interface ScopeToggleProps {
 }
 
 export function ScopeToggle({ scope, onChange, missedCount }: ScopeToggleProps) {
+  const t = useT();
   return (
     <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5 text-sm shadow-sm shadow-neutral-900/5">
       <button
@@ -16,7 +18,7 @@ export function ScopeToggle({ scope, onChange, missedCount }: ScopeToggleProps) 
         }`}
         onClick={() => onChange("all")}
       >
-        All words
+        {t("All words", "Tüm kelimeler")}
       </button>
       <button
         type="button"
@@ -25,7 +27,7 @@ export function ScopeToggle({ scope, onChange, missedCount }: ScopeToggleProps) 
         }`}
         onClick={() => onChange("missed")}
       >
-        Words I've gotten wrong ({missedCount})
+        {t(`Words I've gotten wrong (${missedCount})`, `Yanlış yaptıklarım (${missedCount})`)}
       </button>
     </div>
   );

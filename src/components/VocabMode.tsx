@@ -19,6 +19,7 @@ import { useRound } from "../lib/useRound";
 import { topMissedWords } from "../lib/roundStats";
 import { answeredToday, practiceStreak, useGame, type GameGain } from "../lib/gamify";
 import { EditWordDialog } from "./EditWordDialog";
+import { plural, useLanguage, useT, type Translate } from "../lib/i18n";
 import { FlashcardDeck } from "./FlashcardDeck";
 import { GameBar } from "./GameBar";
 import { RoundSummaryModal } from "./RoundSummaryModal";
@@ -63,12 +64,12 @@ interface LastAnswer {
   gain: GameGain;
 }
 
-function describeAnswer(grades: { word: Word; correct: boolean }[]): string {
+function describeAnswer(grades: { word: Word; correct: boolean }[], t: Translate): string {
   const right = grades.filter((g) => g.correct).map((g) => g.word.term);
   const wrong = grades.filter((g) => !g.correct).map((g) => g.word.term);
   const parts: string[] = [];
-  if (right.length > 0) parts.push(`${right.join(", ")} marked right`);
-  if (wrong.length > 0) parts.push(`${wrong.join(", ")} marked wrong`);
+  if (right.length > 0) parts.push(t(`${right.join(", ")} marked right`, `${right.join(", ")}: doğru`));
+  if (wrong.length > 0) parts.push(t(`${wrong.join(", ")} marked wrong`, `${wrong.join(", ")}: yanlış`));
   return parts.join(" · ");
 }
 
@@ -86,6 +87,8 @@ export function VocabMode() {
     undoGrade,
   } = useWords();
   const game = useGame(user?.id);
+  const t = useT();
+  const { lang } = useLanguage();
   const streak = useMemo(() => practiceStreak(wordEvents), [wordEvents]);
   const todayCount = useMemo(() => answeredToday(wordEvents), [wordEvents]);
   const [editing, setEditing] = useState<Word | null>(null);
@@ -195,7 +198,7 @@ export function VocabMode() {
   function recordAnswer(cardKey: string, grades: { word: Word; correct: boolean }[]) {
     const receipts = grades.map((g) => gradeVocab(g.word.id, g.correct));
     const gain = game.recordCard(grades.every((g) => g.correct));
-    setLastAnswer({ receipts, cardKey, summary: describeAnswer(grades), gain });
+    setLastAnswer({ receipts, cardKey, summary: describeAnswer(grades, t), gain });
     // `index` is the card being graded, so this is the last one in the order.
     round.recordAnswer(cardKey, grades, { reachedEnd: index >= order.length - 1 });
   }
@@ -243,16 +246,24 @@ export function VocabMode() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastAnswer, round.view]);
 
-  const windowLabel =
-    timeFilterOptions.find((opt) => opt.value === wrongFilter.window)?.label.toLowerCase() ?? "";
-  const addedLabel = (addedWindowOptions[addedIndex]?.label ?? "").toLowerCase();
+  const windowOption = timeFilterOptions.find((opt) => opt.value === wrongFilter.window);
+  const windowLabel = (windowOption ? t(windowOption.label, windowOption.labelTr) : "").toLocaleLowerCase(
+    lang
+  );
+  const addedOption = addedWindowOptions[addedIndex];
+  // English reads "Only words added today", Turkish "Yalnızca bugün eklenen
+  // kelimeler", so each language keeps its own phrasing.
+  const addedLabel = addedOption ? t(addedOption.label.toLowerCase(), addedOption.labelTr) : "";
   const emptyMessage = filterActive
-    ? `No words got wrong ${wrongFilter.minWrong}+ times (${windowLabel}) in this scope.`
+    ? t(
+        `No words got wrong ${wrongFilter.minWrong}+ times (${windowLabel}) in this scope.`,
+        `Bu seçimde ${wrongFilter.minWrong}+ kez yanlış yapılan kelime yok (${windowLabel}).`
+      )
     : addedFilterActive
-      ? `No words ${addedLabel} in this scope.`
+      ? t(`No words ${addedLabel} in this scope.`, `Bu seçimde ${addedLabel} kelime yok.`)
     : settings.studyScope === "missed"
-      ? "No missed words right now — nice work."
-      : "Add some words in the Words tab first.";
+      ? t("No missed words right now — nice work.", "Şu anda yanlış yaptığınız kelime yok — harika.")
+      : t("Add some words in the Words tab first.", "Önce Kelimeler sekmesinden birkaç kelime ekleyin.");
 
   const showTurkishFirst = settings.frontSide === "turkish";
 
@@ -263,14 +274,21 @@ export function VocabMode() {
         <div className="flex items-center justify-between gap-3">
           <label htmlFor={id} className="font-medium text-neutral-700">
             {filterActive ? (
-              <>
-                Only words wrong{" "}
-                <span className="text-red-700">
-                  {wrongFilter.minWrong}+ {wrongFilter.minWrong === 1 ? "time" : "times"}
-                </span>
-              </>
+              t(
+                <>
+                  Only words wrong{" "}
+                  <span className="text-red-700">
+                    {wrongFilter.minWrong}+ {wrongFilter.minWrong === 1 ? "time" : "times"}
+                  </span>
+                </>,
+                <>
+                  Yalnızca{" "}
+                  <span className="text-red-700">{wrongFilter.minWrong}+ kez</span> yanlış
+                  yapılanlar
+                </>
+              )
             ) : (
-              "Any number of mistakes"
+              t("Any number of mistakes", "Yanlış sayısı fark etmez")
             )}
           </label>
           {filterActive && (
@@ -279,7 +297,7 @@ export function VocabMode() {
               onClick={() => setWrongFilter({ ...wrongFilter, minWrong: 0 })}
               className="text-xs text-neutral-400 transition hover:text-neutral-600"
             >
-              Clear
+              {t("Clear", "Temizle")}
             </button>
           )}
         </div>
@@ -292,7 +310,11 @@ export function VocabMode() {
             step={1}
             value={wrongFilter.minWrong}
             onChange={(e) => setWrongFilter({ ...wrongFilter, minWrong: Number(e.target.value) })}
-            aria-valuetext={filterActive ? `wrong at least ${wrongFilter.minWrong} times` : "all words"}
+            aria-valuetext={
+              filterActive
+                ? t(`wrong at least ${wrongFilter.minWrong} times`, `en az ${wrongFilter.minWrong} kez yanlış`)
+                : t("all words", "tüm kelimeler")
+            }
             className="flex-1 accent-red-700"
           />
           <select
@@ -300,12 +322,12 @@ export function VocabMode() {
             onChange={(e) =>
               setWrongFilter({ ...wrongFilter, window: e.target.value as StatsTimeFilter })
             }
-            aria-label="Time window for the wrong-count filter"
+            aria-label={t("Time window for the wrong-count filter", "Yanlış sayısı filtresinin zaman aralığı")}
             className="rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs text-neutral-700 outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-600/20"
           >
             {timeFilterOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                {opt.label}
+                {t(opt.label, opt.labelTr)}
               </option>
             ))}
           </select>
@@ -321,12 +343,16 @@ export function VocabMode() {
         <div className="flex items-center justify-between gap-3">
           <label htmlFor={id} className="font-medium text-neutral-700">
             {addedFilterActive ? (
-              <>
-                Only words{" "}
-                <span className="text-red-700">{addedLabel}</span>
-              </>
+              t(
+                <>
+                  Only words <span className="text-red-700">{addedLabel}</span>
+                </>,
+                <>
+                  Yalnızca <span className="text-red-700">{addedLabel}</span> kelimeler
+                </>
+              )
             ) : (
-              "Words added any time"
+              t("Words added any time", "Eklenme tarihi fark etmez")
             )}
           </label>
           {addedFilterActive && (
@@ -335,7 +361,7 @@ export function VocabMode() {
               onClick={() => setAddedWindow("all")}
               className="text-xs text-neutral-400 transition hover:text-neutral-600"
             >
-              Clear
+              {t("Clear", "Temizle")}
             </button>
           )}
         </div>
@@ -353,12 +379,12 @@ export function VocabMode() {
         {/* Sliding right widens the window, so the newest words sit at the
             left-hand end where you start. */}
         <div className="flex justify-between text-[11px] text-neutral-400">
-          <span>Today</span>
-          <span>Week</span>
-          <span>Month</span>
-          <span>3 mo</span>
-          <span>Year</span>
-          <span>All</span>
+          <span>{t("Today", "Bugün")}</span>
+          <span>{t("Week", "Hafta")}</span>
+          <span>{t("Month", "Ay")}</span>
+          <span>{t("3 mo", "3 ay")}</span>
+          <span>{t("Year", "Yıl")}</span>
+          <span>{t("All", "Tümü")}</span>
         </div>
       </div>
     );
@@ -374,38 +400,40 @@ export function VocabMode() {
       <div className="flex w-full max-w-md items-center gap-1.5 sm:hidden">
         <MiniToggle
           options={[
-            { value: "flip", label: "Flip" },
-            { value: "type", label: "Type" },
+            { value: "flip", label: t("Flip", "Çevir") },
+            { value: "type", label: t("Type", "Yaz") },
           ]}
           value={practiceMode}
           onChange={(mode) => setPracticeMode(mode)}
-          label="Practice mode"
+          label={t("Practice mode", "Çalışma şekli")}
         />
         <button
           type="button"
           onClick={() => updateSettings({ frontSide: showTurkishFirst ? "english" : "turkish" })}
-          title="Swap which side you're shown"
+          title={t("Swap which side you're shown", "Hangi tarafın gösterileceğini değiştir")}
           className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-neutral-700 shadow-sm shadow-neutral-900/5 active:bg-neutral-100"
         >
-          {showTurkishFirst ? "TR → EN" : "EN → TR"}
+          {showTurkishFirst ? t("TR → EN", "TR → İNG") : t("EN → TR", "İNG → TR")}
           <span aria-hidden="true" className="text-neutral-400">
             ⇄
           </span>
         </button>
         <MiniToggle
           options={[
-            { value: "all", label: "All" },
-            { value: "missed", label: `Missed ${missedCount}` },
+            { value: "all", label: t("All", "Tümü") },
+            { value: "missed", label: t(`Missed ${missedCount}`, `Yanlışlar ${missedCount}`) },
           ]}
           value={settings.studyScope}
           onChange={(scope) => updateSettings({ studyScope: scope })}
-          label="Which words"
+          label={t("Which words", "Hangi kelimeler")}
         />
         <span className="flex-1" />
         <button
           type="button"
           onClick={() => setFiltersOpen(true)}
-          aria-label={filterActive || addedFilterActive ? "Filters (on)" : "Filters"}
+          aria-label={
+            filterActive || addedFilterActive ? t("Filters (on)", "Filtreler (açık)") : t("Filters", "Filtreler")
+          }
           className={`relative rounded-lg border px-2.5 py-1.5 text-xs shadow-sm shadow-neutral-900/5 active:bg-neutral-100 ${
             filterActive || addedFilterActive
               ? "border-red-300 bg-red-50 text-red-700"
@@ -434,7 +462,7 @@ export function VocabMode() {
               showTurkishFirst ? "bg-red-700 text-white shadow-sm" : "text-neutral-600 hover:bg-neutral-50"
             }`}
           >
-            Turkish → English
+            {t("Turkish → English", "Türkçe → İngilizce")}
           </button>
           <button
             type="button"
@@ -443,7 +471,7 @@ export function VocabMode() {
               !showTurkishFirst ? "bg-red-700 text-white shadow-sm" : "text-neutral-600 hover:bg-neutral-50"
             }`}
           >
-            English → Turkish
+            {t("English → Turkish", "İngilizce → Türkçe")}
           </button>
         </div>
 
@@ -455,7 +483,7 @@ export function VocabMode() {
               practiceMode === "flip" ? "bg-red-700 text-white shadow-sm" : "text-neutral-600 hover:bg-neutral-50"
             }`}
           >
-            Flip cards
+            {t("Flip cards", "Çevirmeli kartlar")}
           </button>
           <button
             type="button"
@@ -464,7 +492,7 @@ export function VocabMode() {
               practiceMode === "type" ? "bg-red-700 text-white shadow-sm" : "text-neutral-600 hover:bg-neutral-50"
             }`}
           >
-            Type answers
+            {t("Type answers", "Cevap yaz")}
           </button>
         </div>
       </div>
@@ -531,7 +559,7 @@ export function VocabMode() {
             onClick={() => void undoLastAnswer()}
             className="shrink-0 font-medium text-red-700 transition hover:text-red-800"
           >
-            Undo
+            {t("Undo", "Geri al")}
           </button>
           <kbd className="hidden shrink-0 rounded border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 text-[10px] text-neutral-400 sm:inline">
             ⌘Z
@@ -547,25 +575,28 @@ export function VocabMode() {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Filters"
+            aria-label={t("Filters", "Filtreler")}
             onClick={(e) => e.stopPropagation()}
             className="flex w-full animate-sheet-up flex-col gap-3 rounded-t-2xl bg-neutral-50 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 shadow-2xl"
           >
             <span className="mx-auto h-1 w-10 rounded-full bg-neutral-300" aria-hidden="true" />
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-neutral-800">Filters</h2>
+              <h2 className="text-sm font-semibold text-neutral-800">{t("Filters", "Filtreler")}</h2>
               <button
                 type="button"
                 onClick={() => setFiltersOpen(false)}
                 className="rounded-md bg-red-700 px-3 py-1 text-xs font-medium text-white"
               >
-                Done
+                {t("Done", "Tamam")}
               </button>
             </div>
             {wrongFilterPanel("flex", "wrong-filter-slider-sheet")}
             {addedFilterPanel("flex", "added-window-slider-sheet")}
             <p className="text-center text-xs text-neutral-500">
-              {order.length} {order.length === 1 ? "card" : "cards"} in this deck
+              {t(
+                `${order.length} ${plural(order.length, "card", "cards")} in this deck`,
+                `Bu destede ${order.length} kart var`
+              )}
             </p>
           </div>
         </div>
@@ -643,13 +674,20 @@ function SessionCounter({
   wrong: number;
   onClick: () => void;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={correct + wrong === 0}
-      title="Right and wrong this session — tap for round stats"
-      aria-label={`This session: ${correct} right, ${wrong} wrong`}
+      title={t(
+        "Right and wrong this session — tap for round stats",
+        "Bu oturumdaki doğru ve yanlışlar — tur istatistikleri için dokunun"
+      )}
+      aria-label={t(
+        `This session: ${correct} right, ${wrong} wrong`,
+        `Bu oturum: ${correct} doğru, ${wrong} yanlış`
+      )}
       className="flex shrink-0 flex-col items-center rounded-md px-1.5 py-0.5 text-xs font-bold leading-tight tabular-nums transition hover:bg-neutral-50 active:bg-neutral-100 disabled:cursor-default"
     >
       <span className="flex gap-2">
@@ -660,7 +698,7 @@ function SessionCounter({
           ✗ {wrong}
         </span>
       </span>
-      <span className="text-[10px] font-medium text-neutral-400">session</span>
+      <span className="text-[10px] font-medium text-neutral-400">{t("session", "oturum")}</span>
     </button>
   );
 }

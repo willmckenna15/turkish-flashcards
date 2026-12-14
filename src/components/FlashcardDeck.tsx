@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { GradeControls, type WrongReason } from "./GradeControls";
+import { useT } from "../lib/i18n";
 
 interface FlashcardDeckProps<T> {
   cards: T[];
@@ -32,9 +33,10 @@ export function FlashcardDeck<T>({
   renderBack,
   wrongReasons,
   onGrade,
-  emptyMessage = "No cards to study right now.",
+  emptyMessage,
   onEdit,
 }: FlashcardDeckProps<T>) {
+  const t = useT();
   const [flipped, setFlipped] = useState(false);
   const [dragX, setDragX] = useState(0);
   const dragStart = useRef<number | null>(null);
@@ -100,7 +102,7 @@ export function FlashcardDeck<T>({
   if (order.length === 0 || !currentCard) {
     return (
       <div className="rounded-xl border border-dashed border-neutral-300 bg-white/60 p-10 text-center text-neutral-500">
-        {emptyMessage}
+        {emptyMessage ?? t("No cards to study right now.", "Şu anda çalışılacak kart yok.")}
       </div>
     );
   }
@@ -108,7 +110,7 @@ export function FlashcardDeck<T>({
   return (
     <div className="flex flex-col items-center gap-3 sm:gap-4">
       <p className="text-xs font-medium uppercase tracking-wide text-neutral-400">
-        Card {safeIndex + 1} of {order.length}
+        {t(`Card ${safeIndex + 1} of ${order.length}`, `Kart ${safeIndex + 1} / ${order.length}`)}
       </p>
 
       <div
@@ -137,8 +139,8 @@ export function FlashcardDeck<T>({
               e.stopPropagation();
               onEdit(currentCard);
             }}
-            title="Edit this word"
-            aria-label="Edit this word"
+            title={t("Edit this word", "Bu kelimeyi düzenle")}
+            aria-label={t("Edit this word", "Bu kelimeyi düzenle")}
             className="absolute right-3 top-3 rounded-md px-1.5 py-0.5 text-sm text-neutral-300 transition hover:bg-neutral-50 hover:text-neutral-600"
           >
             ✎
@@ -148,7 +150,9 @@ export function FlashcardDeck<T>({
           {flipped ? renderBack(currentCard) : renderFront(currentCard)}
         </div>
         <p className="mt-4 text-xs text-neutral-400">
-          {flipped ? "Click to see the front" : "Click to reveal"}
+          {flipped
+            ? t("Click to see the front", "Ön yüzü görmek için dokunun")
+            : t("Click to reveal", "Cevabı görmek için dokunun")}
         </p>
       </div>
 
@@ -158,30 +162,30 @@ export function FlashcardDeck<T>({
           className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
           onClick={() => goTo(safeIndex - 1)}
         >
-          Prev
+          {t("Prev", "Önceki")}
         </button>
         <button
           type="button"
           className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
           onClick={onShuffle}
         >
-          Shuffle
+          {t("Shuffle", "Karıştır")}
         </button>
         <button
           type="button"
           className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
           onClick={() => goTo(safeIndex + 1)}
         >
-          Next
+          {t("Next", "Sonraki")}
         </button>
         {onReset && (
           <button
             type="button"
-            title="Back to the first card, in the original order"
+            title={t("Back to the first card, in the original order", "İlk karta, ilk sıralamayla dön")}
             className="ml-2 rounded-md px-3 py-1.5 text-sm text-neutral-400 transition hover:bg-neutral-50 hover:text-neutral-600"
             onClick={onReset}
           >
-            Reset
+            {t("Reset", "Başa dön")}
           </button>
         )}
       </div>

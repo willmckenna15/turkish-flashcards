@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { formatDuration, type MissRow, type RoundSummary } from "../lib/roundStats";
 import type { Word } from "../types";
+import { useLanguage, useT } from "../lib/i18n";
 
 interface RoundSummaryModalProps {
   summary: RoundSummary;
@@ -86,6 +87,7 @@ function WordPills({ words, tone }: { words: Word[]; tone: "good" | "bad" }) {
 // Ranked misses as a single-series bar list: one hue, length carries the
 // magnitude, every row directly labelled so no legend is needed.
 function MissBars({ rows }: { rows: MissRow[] }) {
+  const t = useT();
   const max = Math.max(...rows.map((r) => r.wrong));
   return (
     <ol className="flex flex-col gap-1.5">
@@ -93,7 +95,10 @@ function MissBars({ rows }: { rows: MissRow[] }) {
         <li
           key={row.word.id}
           className="flex items-center gap-2.5 text-sm"
-          title={`${row.word.term} — wrong ${row.wrong} of ${row.total} attempts`}
+          title={t(
+            `${row.word.term} — wrong ${row.wrong} of ${row.total} attempts`,
+            `${row.word.term} — ${row.total} denemede ${row.wrong} yanlış`,
+          )}
         >
           <span className="w-4 shrink-0 text-right text-xs tabular-nums text-neutral-300">
             {i + 1}
@@ -109,7 +114,7 @@ function MissBars({ rows }: { rows: MissRow[] }) {
             />
           </div>
           <span className="w-16 shrink-0 text-right text-xs tabular-nums text-neutral-500">
-            <span className="font-semibold text-rose-600">{row.wrong}×</span> of {row.total}
+            <span className="font-semibold text-rose-600">{row.wrong}×</span> / {row.total}
           </span>
         </li>
       ))}
@@ -127,6 +132,8 @@ export function RoundSummaryModal({
   onDrillMisses,
 }: RoundSummaryModalProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const t = useT();
+  const { lang } = useLanguage();
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -157,18 +164,20 @@ export function RoundSummaryModal({
         <header className="flex items-start justify-between gap-4 border-b border-neutral-100 px-5 py-4">
           <div>
             <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-400">
-              {partial ? `Round so far · ${cards} ${cards === 1 ? "card" : "cards"}` : "Round complete"}
+              {partial
+                ? t(`Round so far · ${cards} ${cards === 1 ? "card" : "cards"}`, `Şu ana kadar · ${cards} kart`)
+                : t("Round complete", "Tur tamamlandı")}
             </p>
             <h2 id="round-summary-title" className="text-xl font-semibold text-neutral-900">
               {rank.title}
             </h2>
-            <p className="text-sm text-neutral-500">{rank.blurb}</p>
+            <p className="text-sm text-neutral-500">{t(rank.blurb, rank.blurbTr)}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="shrink-0 rounded-md px-2 py-1 text-neutral-400 transition hover:bg-neutral-50 hover:text-neutral-700"
-            aria-label="Close"
+            aria-label={t("Close", "Kapat")}
           >
             ✕
           </button>
@@ -182,7 +191,7 @@ export function RoundSummaryModal({
             </p>
             <div className="flex-1 pb-1">
               <p className="text-sm text-neutral-500">
-                {correct} of {total} right
+                {t(`${correct} of ${total} right`, `${total} sorudan ${correct} doğru`)}
               </p>
               {delta !== null && (
                 <p
@@ -191,7 +200,7 @@ export function RoundSummaryModal({
                   }`}
                 >
                   {delta > 0 ? "▲" : delta < 0 ? "▼" : "▪"} {delta > 0 ? "+" : ""}
-                  {delta} pts vs your last round
+                  {delta} {t("pts vs your last round", "puan (önceki tura göre)")}
                 </p>
               )}
             </div>
@@ -211,23 +220,23 @@ export function RoundSummaryModal({
                 <span className="text-emerald-600" aria-hidden="true">
                   ✓
                 </span>{" "}
-                {correct} correct
+                {correct} {t("correct", "doğru")}
               </span>
               <span>
                 <span className="text-rose-600" aria-hidden="true">
                   ✗
                 </span>{" "}
-                {incorrect} wrong
+                {incorrect} {t("wrong", "yanlış")}
               </span>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Tile label="Correct" value={correct} accent="good" />
-            <Tile label="Wrong" value={incorrect} accent="bad" />
-            <Tile label="Cards" value={cards} />
+            <Tile label={t("Correct", "Doğru")} value={correct} accent="good" />
+            <Tile label={t("Wrong", "Yanlış")} value={incorrect} accent="bad" />
+            <Tile label={t("Cards", "Kart")} value={cards} />
             <Tile
-              label="Hot streak"
+              label={t("Hot streak", "En iyi seri")}
               value={
                 <>
                   {bestStreak}
@@ -243,21 +252,22 @@ export function RoundSummaryModal({
           {summary.comebackKids.length > 0 && (
             <Section
               glyph="💪"
-              title="Comeback Kids"
-              blurb="missed last time, nailed it now"
+              title={t("Comeback Kids", "Geri dönenler")}
+              blurb={t("missed last time, nailed it now", "geçen sefer kaçtı, bu sefer bildin")}
             >
               <WordPills words={summary.comebackKids} tone="good" />
             </Section>
           )}
 
           {summary.fumbles.length > 0 && (
-            <Section glyph="🤲" title="Fumbles" blurb="had it, dropped it">
+            <Section glyph="🤲" title={t("Fumbles", "Kaçanlar")} blurb={t("had it, dropped it", "biliyordun, kaçırdın")}>
               <WordPills words={summary.fumbles} tone="bad" />
             </Section>
           )}
 
           {summary.usualSuspects.length > 0 && (
-            <Section glyph="🕵️" title="Usual Suspects" blurb="missed again, and not for the first time">
+            <Section glyph="🕵️" title={t("Usual Suspects", "Bildik şüpheliler")}
+              blurb={t("missed again, and not for the first time", "yine yanlış, hem de ilk kez değil")}>
               <ul className="flex flex-wrap gap-1.5">
                 {summary.usualSuspects.map((row) => (
                   <li
@@ -274,21 +284,23 @@ export function RoundSummaryModal({
           )}
 
           {summary.firstTimers.length > 0 && (
-            <Section glyph="✨" title="First Timers" blurb="right on their very first outing">
+            <Section glyph="✨" title={t("First Timers", "İlk seferde")} blurb={t("right on their very first outing", "ilk denemede doğru")}>
               <WordPills words={summary.firstTimers} tone="good" />
             </Section>
           )}
 
           {topMissed.length > 0 && (
-            <Section glyph="🎯" title="Nemesis List" blurb="your most-missed words, all time">
+            <Section glyph="🎯" title={t("Nemesis List", "Baş belaları")} blurb={t("your most-missed words, all time", "tüm zamanların en çok yanlış yapılan kelimeleri")}>
               <MissBars rows={topMissed} />
             </Section>
           )}
 
           <p className="text-xs text-neutral-400">
-            <span aria-hidden="true">⏱</span> {formatDuration(durationMs)} for {cards}{" "}
-            {cards === 1 ? "card" : "cards"}
-            {cards > 0 && ` · ${perCard.toFixed(1)}s a card`}
+            <span aria-hidden="true">⏱</span> {t(
+              `${formatDuration(durationMs)} for ${cards} ${cards === 1 ? "card" : "cards"}`,
+              `${cards} kart, ${formatDuration(durationMs, lang)}`,
+            )}
+            {cards > 0 && t(` · ${perCard.toFixed(1)}s a card`, ` · kart başına ${perCard.toFixed(1)} sn`)}
           </p>
         </div>
 
@@ -299,16 +311,16 @@ export function RoundSummaryModal({
             onClick={onClose}
             className="flex-1 rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white shadow-sm shadow-red-900/20 transition hover:bg-red-800"
           >
-            Keep studying
+            {t("Keep studying", "Çalışmaya devam")}
           </button>
           {onEndRound && (
             <button
               type="button"
               onClick={onEndRound}
-              title="Stop here — your next answer starts a new round"
+              title={t("Stop here — your next answer starts a new round", "Burada bitir — sonraki cevabın yeni bir tur başlatır")}
               className="rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
             >
-              End round
+              {t("End round", "Turu bitir")}
             </button>
           )}
           {onDrillMisses && (
@@ -317,7 +329,7 @@ export function RoundSummaryModal({
               onClick={onDrillMisses}
               className="rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
             >
-              Drill my misses
+              {t("Drill my misses", "Yanlışlarımı çalış")}
             </button>
           )}
         </footer>

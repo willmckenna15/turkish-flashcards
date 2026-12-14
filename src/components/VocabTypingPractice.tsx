@@ -8,6 +8,7 @@ import {
 } from "react";
 import { swapTurkishLetterOnTab } from "../lib/turkishLetters";
 import { AnswerInput } from "./AnswerInput";
+import { useT } from "../lib/i18n";
 import type { FrontSide, Word } from "../types";
 
 interface VocabTypingPracticeProps {
@@ -148,12 +149,13 @@ export function VocabTypingPractice({
   onReset,
   onAnswered,
   variantsFor = (card) => [card],
-  emptyMessage = "No cards to practice right now.",
+  emptyMessage,
   onEdit,
   onAddMeaning,
   pointsForCorrect,
 }: VocabTypingPracticeProps) {
   const [attempt, setAttempt] = useState("");
+  const t = useT();
   // Ids of the variants answered correctly so far on this card.
   const [foundIds, setFoundIds] = useState<string[]>([]);
   // Feedback after an attempt that didn't end the card ("1 more to go").
@@ -220,7 +222,10 @@ export function VocabTypingPractice({
       setFoundIds([...foundIds, hit.id]);
       setAttempt("");
       setNotice(
-        `Correct — ${left} more ${left === 1 ? "variation" : "variations"} you know. Type another.`
+        t(
+          `Correct — ${left} more ${left === 1 ? "variation" : "variations"} you know. Type another.`,
+          `Doğru — bildiğiniz ${left} karşılık daha var. Bir tane daha yazın.`
+        )
       );
     }
   }
@@ -247,7 +252,12 @@ export function VocabTypingPractice({
     }
     if (found.some(matches) || found.some(nearlyMatches)) {
       setAttempt("");
-      setNotice(`You've already entered that one — ${remaining.length} more to go.`);
+      setNotice(
+        t(
+          `You've already entered that one — ${remaining.length} more to go.`,
+          `Bunu zaten yazdınız — ${remaining.length} tane daha kaldı.`
+        )
+      );
       return;
     }
     const near = remaining.find(nearlyMatches);
@@ -295,10 +305,10 @@ export function VocabTypingPractice({
   function handleCardKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const key = e.key.toLowerCase();
     if (nearMiss) {
-      if (key === "t" || key === "y") {
+      if (key === "t" || key === "y" || key === "e") {
         e.preventDefault();
         resolveNearMiss(true);
-      } else if (key === "n") {
+      } else if (key === "n" || key === "h") {
         e.preventDefault();
         resolveNearMiss(false);
       }
@@ -336,7 +346,7 @@ export function VocabTypingPractice({
   if (order.length === 0 || !currentCard) {
     return (
       <div className="rounded-xl border border-dashed border-neutral-300 bg-white/60 p-10 text-center text-neutral-500">
-        {emptyMessage}
+        {emptyMessage ?? t("No cards to practice right now.", "Şu anda çalışılacak kart yok.")}
       </div>
     );
   }
@@ -347,7 +357,7 @@ export function VocabTypingPractice({
   return (
     <div className="flex flex-col items-center gap-3 sm:gap-4">
       <p className="text-xs font-medium uppercase tracking-wide text-neutral-400">
-        Card {safeIndex + 1} of {order.length}
+        {t(`Card ${safeIndex + 1} of ${order.length}`, `Kart ${safeIndex + 1} / ${order.length}`)}
       </p>
 
       <div
@@ -366,8 +376,8 @@ export function VocabTypingPractice({
             type="button"
             onMouseDown={keepInputFocus}
             onClick={() => onEdit(currentCard)}
-            title="Edit this word"
-            aria-label="Edit this word"
+            title={t("Edit this word", "Bu kelimeyi düzenle")}
+            aria-label={t("Edit this word", "Bu kelimeyi düzenle")}
             className="absolute right-3 top-3 rounded-md px-1.5 py-0.5 text-sm text-neutral-300 transition hover:bg-neutral-50 hover:text-neutral-600"
           >
             ✎
@@ -376,7 +386,7 @@ export function VocabTypingPractice({
         <p className="mb-3 text-center text-lg text-neutral-800 sm:mb-4">{prompt}</p>
 
         {found.length > 0 && (
-          <ul className="mb-3 flex flex-wrap justify-center gap-1.5" aria-label="Answers you've got so far">
+          <ul className="mb-3 flex flex-wrap justify-center gap-1.5" aria-label={t("Answers you've got so far", "Şu ana kadar bulduğun cevaplar")}>
             {found.map((v) => (
               <li
                 key={v.id}
@@ -402,10 +412,10 @@ export function VocabTypingPractice({
             aria-readonly={locked}
             placeholder={
               found.length > 0
-                ? "Type another…"
+                ? t("Type another…", "Bir tane daha yazın…")
                 : frontSide === "turkish"
-                  ? "Type the English meaning…"
-                  : "Type the Turkish word…"
+                  ? t("Type the English meaning…", "İngilizce anlamını yazın…")
+                  : t("Type the Turkish word…", "Türkçe kelimeyi yazın…")
             }
             className={`rounded-md border border-neutral-300 px-3 py-2 text-base outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-600/20 ${locked ? "bg-neutral-50 text-neutral-400" : ""}`}
           />
@@ -417,12 +427,20 @@ export function VocabTypingPractice({
           {nearMiss && (
             <div
               role="alertdialog"
-              aria-label="Was that a typo?"
+              aria-label={t("Was that a typo?", "Yazım hatası mıydı?")}
               className="flex flex-col gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900"
             >
               <p>
-                Almost — you typed <span className="font-medium">{nearMiss.typed}</span>, it's spelled{" "}
-                <span className="font-semibold">{answerOf(nearMiss.word)}</span>. Was that a typo?
+                {t(
+                  <>
+                    Almost — you typed <span className="font-medium">{nearMiss.typed}</span>, it's spelled{" "}
+                    <span className="font-semibold">{answerOf(nearMiss.word)}</span>. Was that a typo?
+                  </>,
+                  <>
+                    Neredeyse — <span className="font-medium">{nearMiss.typed}</span> yazdınız, doğrusu{" "}
+                    <span className="font-semibold">{answerOf(nearMiss.word)}</span>. Yazım hatası mıydı?
+                  </>
+                )}
               </p>
               <div className="flex gap-2">
                 <button
@@ -431,7 +449,8 @@ export function VocabTypingPractice({
                   onClick={() => resolveNearMiss(true)}
                   className="rounded-md bg-amber-700 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-amber-800"
                 >
-                  Yes, a typo <span className="opacity-70">(T)</span>
+                  {t("Yes, a typo", "Evet, yazım hatası")}{" "}
+                  <span className="opacity-70">{t("(T)", "(E)")}</span>
                 </button>
                 <button
                   type="button"
@@ -439,7 +458,8 @@ export function VocabTypingPractice({
                   onClick={() => resolveNearMiss(false)}
                   className="rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 transition hover:bg-amber-100"
                 >
-                  No, mark it wrong <span className="opacity-60">(N)</span>
+                  {t("No, mark it wrong", "Hayır, yanlış say")}{" "}
+                  <span className="opacity-60">{t("(N)", "(H)")}</span>
                 </button>
               </div>
             </div>
@@ -452,7 +472,7 @@ export function VocabTypingPractice({
                 disabled={!attempt.trim()}
                 className="flex-1 rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white shadow-sm shadow-red-900/20 transition hover:bg-red-800 disabled:opacity-50"
               >
-                Check answer
+                {t("Check answer", "Cevabı kontrol et")}
               </button>
               {found.length > 0 && (
                 <button
@@ -461,7 +481,7 @@ export function VocabTypingPractice({
                   onClick={giveUp}
                   className="rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
                 >
-                  Can't remember the rest
+                  {t("Can't remember the rest", "Gerisini hatırlamıyorum")}
                 </button>
               )}
             </div>
@@ -475,9 +495,9 @@ export function VocabTypingPractice({
             >
               {allCorrect
                 ? multi
-                  ? `Correct — all ${variants.length} variations.`
-                  : "Correct."
-                : "Not quite."}
+                  ? t(`Correct — all ${variants.length} variations.`, `Doğru — ${variants.length} karşılığın hepsi.`)
+                  : t("Correct.", "Doğru.")
+                : t("Not quite.", "Tam değil.")}
               {allCorrect && pointsForCorrect !== undefined && (
                 <span className="ml-2 inline-block animate-pop-in rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700">
                   +{pointsForCorrect} XP
@@ -489,10 +509,10 @@ export function VocabTypingPractice({
               <div>
                 <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-neutral-400">
                   {outcome.found.length > 0
-                    ? "Also correct"
+                    ? t("Also correct", "Bunlar da doğru")
                     : outcome.missed.length > 1
-                      ? "Correct answers"
-                      : "Correct answer"}
+                      ? t("Correct answers", "Doğru cevaplar")
+                      : t("Correct answer", "Doğru cevap")}
                 </h3>
                 <ul className="divide-y divide-neutral-200 rounded-md border border-neutral-200 bg-neutral-50 text-neutral-800">
                   {outcome.missed.map((v) => (
@@ -511,17 +531,20 @@ export function VocabTypingPractice({
                 onClick={handleNext}
                 className="flex-1 rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white shadow-sm shadow-red-900/20 transition hover:bg-red-800"
               >
-                Next
+                {t("Next", "Sonraki")}
               </button>
               {canAddMeaning && (
                 <button
                   type="button"
                   onMouseDown={keepInputFocus}
                   onClick={addAsMeaning}
-                  title="Your answer was right too — count it and add it to this word's meanings"
+                  title={t(
+                    "Your answer was right too — count it and add it to this word's meanings",
+                    "Cevabınız da doğruydu — doğru sayılsın ve bu kelimenin anlamlarına eklensin"
+                  )}
                   className="rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
                 >
-                  Add as meaning <span className="opacity-60">(A)</span>
+                  {t("Add as meaning", "Anlam olarak ekle")} <span className="opacity-60">(A)</span>
                 </button>
               )}
               {outcome.attempted && outcome.missed.length > 0 && (
@@ -529,19 +552,25 @@ export function VocabTypingPractice({
                   type="button"
                   onMouseDown={keepInputFocus}
                   onClick={acceptTypo}
-                  title="Credit the answer you were going for, without retyping it"
+                  title={t(
+                    "Credit the answer you were going for, without retyping it",
+                    "Yazmak istediğiniz cevap, yeniden yazmadan doğru sayılsın"
+                  )}
                   className="rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
                 >
-                  It was a typo <span className="opacity-60">(T)</span>
+                  {t("It was a typo", "Yazım hatasıydı")} <span className="opacity-60">(T)</span>
                 </button>
               )}
             </div>
             <p className="-mt-1 text-center text-xs text-neutral-400">
               {outcome.attempted && outcome.missed.length > 0
                 ? canAddMeaning
-                  ? "Enter to carry on · T if it was a typo · A if your answer means the same"
-                  : "Enter to carry on · T if that was just a typo"
-                : "or press Enter"}
+                  ? t(
+                      "Enter to carry on · T if it was a typo · A if your answer means the same",
+                      "Devam için Enter · yazım hatasıysa T · cevabınız aynı anlamdaysa A"
+                    )
+                  : t("Enter to carry on · T if that was just a typo", "Devam için Enter · yazım hatasıysa T")
+                : t("or press Enter", "ya da Enter'a basın")}
             </p>
           </div>
         )}
@@ -554,7 +583,7 @@ export function VocabTypingPractice({
           className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
           onClick={() => onGoTo(safeIndex - 1)}
         >
-          Prev
+          {t("Prev", "Önceki")}
         </button>
         <button
           type="button"
@@ -562,7 +591,7 @@ export function VocabTypingPractice({
           className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
           onClick={onShuffle}
         >
-          Shuffle
+          {t("Shuffle", "Karıştır")}
         </button>
         <button
           type="button"
@@ -570,17 +599,17 @@ export function VocabTypingPractice({
           className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-50"
           onClick={() => onGoTo(safeIndex + 1)}
         >
-          Next
+          {t("Next", "Sonraki")}
         </button>
         {onReset && (
           <button
             type="button"
             onMouseDown={keepInputFocus}
-            title="Back to the first card, in the original order"
+            title={t("Back to the first card, in the original order", "İlk karta, ilk sıralamayla dön")}
             className="ml-2 rounded-md px-3 py-1.5 text-sm text-neutral-400 transition hover:bg-neutral-50 hover:text-neutral-600"
             onClick={onReset}
           >
-            Reset
+            {t("Reset", "Başa dön")}
           </button>
         )}
       </div>

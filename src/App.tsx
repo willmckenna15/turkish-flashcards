@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AuthProvider } from "./lib/AuthContext";
+import { LanguageProvider } from "./lib/i18n";
 import { WordsProvider } from "./lib/WordsContext";
 import { AuthGate } from "./components/AuthGate";
 import { Layout, type Tab } from "./components/Layout";
@@ -40,13 +41,15 @@ function AppShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AuthGate>
-        <WordsProvider>
-          <AppShell />
-        </WordsProvider>
-      </AuthGate>
-      <PwaUpdatePrompt />
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <AuthGate>
+          <WordsProvider>
+            <AppShell />
+          </WordsProvider>
+        </AuthGate>
+        <PwaUpdatePrompt />
+      </AuthProvider>
+    </LanguageProvider>
   );
 }

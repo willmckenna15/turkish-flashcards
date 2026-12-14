@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useWords } from "../lib/WordsContext";
 import type { SentenceCard as SentenceCardData, Token } from "../types";
+import { useT } from "../lib/i18n";
 
 interface SentenceCardProps {
   card: SentenceCardData;
@@ -9,6 +10,7 @@ interface SentenceCardProps {
 
 export function SentenceCard({ card, showTurkish }: SentenceCardProps) {
   const { findWord, addWordIfNew } = useWords();
+  const t = useT();
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [added, setAdded] = useState<Set<number>>(new Set());
 
@@ -55,7 +57,9 @@ export function SentenceCard({ card, showTurkish }: SentenceCardProps) {
         >
           <span className="text-neutral-700">{openToken.meaning ?? "—"}</span>
           {openToken.lemma && openToken.lemma.toLowerCase() !== openToken.text.toLowerCase() && (
-            <span className="text-xs text-red-700/70">dictionary form: {openToken.lemma}</span>
+            <span className="text-xs text-red-700/70">
+              {t("dictionary form", "sözlük biçimi")}: {openToken.lemma}
+            </span>
           )}
           <button
             type="button"
@@ -66,7 +70,8 @@ export function SentenceCard({ card, showTurkish }: SentenceCardProps) {
               if (openIndex !== null) setAdded((prev) => new Set(prev).add(openIndex));
             }}
           >
-            {alreadySaved || (openIndex !== null && added.has(openIndex)) ? "Saved" : "Add to word list"}
+            {alreadySaved || (openIndex !== null && added.has(openIndex)) ? t("Saved", "Kaydedildi")
+              : t("Add to word list", "Kelime listesine ekle")}
           </button>
         </div>
       )}

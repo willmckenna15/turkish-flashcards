@@ -77,8 +77,10 @@ export interface MissRow {
 }
 
 export interface Rank {
+  // Always Turkish — it's the round's verdict, in the language being learnt.
   title: string;
   blurb: string;
+  blurbTr: string;
 }
 
 export interface RoundSummary {
@@ -111,13 +113,21 @@ function priorStatusOf(word: Word, priors: Map<string, PriorRecord>): PriorStatu
 }
 
 function rankFor(percent: number, total: number): Rank {
-  if (total === 0) return { title: "Boş", blurb: "Nothing graded this round." };
-  if (percent === 100) return { title: "Mükemmel!", blurb: "A perfect round — not one slip." };
-  if (percent >= 90) return { title: "Harika", blurb: "Nearly flawless." };
-  if (percent >= 75) return { title: "Çok iyi", blurb: "A solid round." };
-  if (percent >= 50) return { title: "Fena değil", blurb: "More right than wrong." };
-  if (percent > 0) return { title: "Devam et", blurb: "Keep at it — this deck is still new." };
-  return { title: "Olsun", blurb: "Everyone starts somewhere." };
+  if (total === 0)
+    return { title: "Boş", blurb: "Nothing graded this round.", blurbTr: "Bu turda değerlendirilen bir şey yok." };
+  if (percent === 100)
+    return { title: "Mükemmel!", blurb: "A perfect round — not one slip.", blurbTr: "Kusursuz bir tur — tek hata yok." };
+  if (percent >= 90) return { title: "Harika", blurb: "Nearly flawless.", blurbTr: "Neredeyse kusursuz." };
+  if (percent >= 75) return { title: "Çok iyi", blurb: "A solid round.", blurbTr: "Sağlam bir tur." };
+  if (percent >= 50)
+    return { title: "Fena değil", blurb: "More right than wrong.", blurbTr: "Doğrular yanlışlardan fazla." };
+  if (percent > 0)
+    return {
+      title: "Devam et",
+      blurb: "Keep at it — this deck is still new.",
+      blurbTr: "Devam edin — bu deste daha yeni.",
+    };
+  return { title: "Olsun", blurb: "Everyone starts somewhere.", blurbTr: "Herkes bir yerden başlar." };
 }
 
 export function summarizeRound(
@@ -205,10 +215,11 @@ export function topMissedWords(words: Word[], events: WordEvent[], limit = 10): 
     .slice(0, limit);
 }
 
-export function formatDuration(ms: number): string {
+export function formatDuration(ms: number, lang: "en" | "tr" = "en"): string {
+  const [s, m] = lang === "tr" ? ["sn", "dk"] : ["s", "m"];
   const seconds = Math.round(ms / 1000);
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 60) return `${seconds}${s}`;
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
-  return rest === 0 ? `${minutes}m` : `${minutes}m ${rest}s`;
+  return rest === 0 ? `${minutes}${m}` : `${minutes}${m} ${rest}${s}`;
 }

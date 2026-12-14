@@ -18,6 +18,13 @@ interface AttemptInput {
 
 interface RequestBody extends AttemptInput {
   attempts?: AttemptInput[];
+  // The app's interface language: the notes explaining each mistake are
+  // written in it, so a Turkish-speaking user can read them.
+  noteLanguage?: "en" | "tr";
+}
+
+function noteLanguageName(lang: unknown): string {
+  return lang === "tr" ? "Turkish" : "English";
 }
 
 const attemptResultProperties = {
@@ -66,7 +73,8 @@ function buildPrompt(
   targetSentence: string,
   userAttempt: string,
   conceptIds: string[],
-  knownWords: KnownWord[]
+  knownWords: KnownWord[],
+  noteLanguage: string
 ): string {
   const concepts = grammarConcepts.filter((c) => conceptIds.includes(c.id));
   const conceptList = concepts.map((c) => `- ${c.name}: ${c.description}`).join("\n");
@@ -92,13 +100,13 @@ Grade the attempt:
 - Set vocabIncorrect to true if any vocabulary-type issue was found, otherwise false.
 - Set grammarIncorrect to true if any grammar-type issue was found, otherwise false.
 - Set correct to true only if there are no vocabulary or grammar issues (minor spelling issues alone may still count as correct).
-- For each issue, give the problematic text from the learner's attempt (userText), what it should have been (expectedText), and a short one-sentence note explaining the issue in English.
+- For each issue, give the problematic text from the learner's attempt (userText), what it should have been (expectedText), and a short one-sentence note explaining the issue in ${noteLanguage}.
 - If the attempt is fully correct, return an empty issues array.
 
 Return only the structured data, no extra commentary.`;
 }
 
-function buildBatchPrompt(attempts: AttemptInput[]): string {
+function buildBatchPrompt(attempts: AttemptInput[], noteLanguage: string): string {
   const items = attempts
     .map((a, i) => {
       const concepts = grammarConcepts.filter((c) => a.conceptIds.includes(c.id));
@@ -128,7 +136,7 @@ For each attempt, grade it:
 - Set vocabIncorrect to true if any vocabulary-type issue was found, otherwise false.
 - Set grammarIncorrect to true if any grammar-type issue was found, otherwise false.
 - Set correct to true only if there are no vocabulary or grammar issues (minor spelling issues alone may still count as correct).
-- For each issue, give the problematic text from the learner's attempt (userText), what it should have been (expectedText), and a short one-sentence note explaining the issue in English.
+- For each issue, give the problematic text from the learner's attempt (userText), what it should have been (expectedText), and a short one-sentence note explaining the issue in ${noteLanguage}.
 - If an attempt is fully correct, return an empty issues array for it.
 
 Return a JSON array with exactly ${attempts.length} entries, one per attempt, each including its "index" field matching the attempt index above so results can be matched back up. Return only the structured data, no extra commentary.`;
@@ -149,7 +157,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
-  const { targetSentence, userAttempt, conceptIds, knownWords, attempts } = req.body as RequestBody;
+  const { targetSentence, userAttempt, conceptIds, knownWords, attempts, noteLanguage } =
+    req.body as RequestBody;
+  const noteLang = noteLanguageName(noteLanguage);
 
   const isBatch = Array.isArray(attempts) && attempts.length > 0;
 
@@ -164,7 +174,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (isBatch) {
       const response = await ai.models.generateContent({
         model: "gemini-2.5-flash",
-        contents: buildBatchPrompt(attempts),
+        contents: buildBatchPrompt(attempts, noteLang),
         config: {
           responseMimeType: "application/json",
           responseSchema: batchResponseSchema,
@@ -186,7 +196,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
-      contents: buildPrompt(targetSentence, userAttempt, conceptIds ?? [], Array.isArray(knownWords) ? knownWords : []),
+      contents: buildPrompt(
+        targetSentence,
+        userAttempt,
+        conceptIds ?? [],
+        Array.isArray(knownWords) ? knownWords : [],
+        noteLang
+      ),
       config: {
         responseMimeType: "application/json",
         responseSchema,

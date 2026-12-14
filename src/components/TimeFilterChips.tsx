@@ -1,4 +1,5 @@
 import { timeFilterOptions } from "../lib/statsFilter";
+import { useT } from "../lib/i18n";
 import type { StatsTimeFilter } from "../types";
 
 interface TimeFilterChipsProps {
@@ -9,6 +10,7 @@ interface TimeFilterChipsProps {
 }
 
 export function TimeFilterChips({ value, onChange, options }: TimeFilterChipsProps) {
+  const t = useT();
   const shown = options
     ? timeFilterOptions.filter((opt) => options.includes(opt.value))
     : timeFilterOptions;
@@ -25,7 +27,7 @@ export function TimeFilterChips({ value, onChange, options }: TimeFilterChipsPro
               : "border border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300 hover:bg-neutral-50"
           }`}
         >
-          {opt.label}
+          {t(opt.label, opt.labelTr)}
         </button>
       ))}
     </div>

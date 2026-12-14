@@ -10,15 +10,18 @@ import { SentenceCard as SentenceCardView } from "./SentenceCard";
 import { TypingPractice } from "./TypingPractice";
 import type { AttemptResult, PracticeMode, SentenceCard } from "../types";
 import type { SentenceGradeOutcome } from "../lib/grading";
+import { useLanguage, useT } from "../lib/i18n";
 
-const wrongReasons = [
-  { value: "word", label: "Word" },
-  { value: "grammar", label: "Grammar" },
-  { value: "both", label: "Both" },
-];
 
 export function GrammarMode() {
   const { words, wordEvents, settings, updateSettings, gradeSentence, isOnline } = useWords();
+  const t = useT();
+  const { lang } = useLanguage();
+  const wrongReasons = [
+    { value: "word", label: t("Word", "Kelime") },
+    { value: "grammar", label: t("Grammar", "Dilbilgisi") },
+    { value: "both", label: t("Both", "İkisi de") },
+  ];
   const [count, setCount] = useState(8);
   const [knownPercentage, setKnownPercentage] = useState(70);
   const [deck, setDeck] = useState<SentenceCard[]>([]);
@@ -62,15 +65,25 @@ export function GrammarMode() {
     setError(null);
 
     if (!isOnline) {
-      setError("You're offline — Grammar Practice needs a connection to generate sentences.");
+      setError(
+        t(
+          "You're offline — Grammar Practice needs a connection to generate sentences.",
+          "Çevrimdışısınız — dilbilgisi alıştırması cümle üretmek için bağlantı gerektirir."
+        )
+      );
       return;
     }
     if (settings.selectedConceptIds.length === 0) {
-      setError("Pick at least one grammar concept to practice.");
+      setError(t("Pick at least one grammar concept to practice.", "Çalışmak için en az bir dilbilgisi konusu seçin."));
       return;
     }
     if (eligibleWords.length === 0) {
-      setError("No words available for the current scope — add words or switch scope.");
+      setError(
+        t(
+          "No words available for the current scope — add words or switch scope.",
+          "Bu seçimde kelime yok — kelime ekleyin ya da seçimi değiştirin."
+        )
+      );
       return;
     }
 
@@ -85,7 +98,13 @@ export function GrammarMode() {
       );
       setDeck(sentences);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to generate sentences.");
+      setError(
+        err instanceof ApiError
+          ? lang === "tr"
+            ? `Cümleler üretilemedi: ${err.message}`
+            : err.message
+          : t("Failed to generate sentences.", "Cümleler üretilemedi.")
+      );
     } finally {
       setGenerating(false);
     }
@@ -136,7 +155,7 @@ export function GrammarMode() {
                   : "text-neutral-600 hover:bg-neutral-50"
               }`}
             >
-              Flip cards
+              {t("Flip cards", "Çevirmeli kartlar")}
             </button>
             <button
               type="button"
@@ -147,7 +166,7 @@ export function GrammarMode() {
                   : "text-neutral-600 hover:bg-neutral-50"
               }`}
             >
-              Type answers
+              {t("Type answers", "Cevap yaz")}
             </button>
           </div>
 
@@ -193,7 +212,7 @@ export function GrammarMode() {
       )}
 
       <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm shadow-neutral-900/5">
-        <h2 className="mb-3 text-sm font-medium text-neutral-700">Grammar accuracy</h2>
+        <h2 className="mb-3 text-sm font-medium text-neutral-700">{t("Grammar accuracy", "Dilbilgisi doğruluğu")}</h2>
         <ConceptStats />
       </div>
     </div>
