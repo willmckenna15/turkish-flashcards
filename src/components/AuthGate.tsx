@@ -35,9 +35,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm rounded-2xl border border-neutral-200 bg-white p-8 shadow-lg shadow-neutral-900/5">
-        <span className="mb-4 flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-red-600 to-red-700 text-base font-semibold text-white shadow-sm shadow-red-900/20">
-          T
-        </span>
+        <img src="/icon.svg" alt="" className="mb-4 h-9 w-9 rounded-lg shadow-sm shadow-red-900/20" />
         <h1 className="mb-1 text-lg font-semibold tracking-tight text-neutral-900">Türkçe</h1>
         <p className="mb-6 text-sm text-neutral-500">
           {mode === "signin" ? "Sign in to your word lists." : "Create an account to get started."}

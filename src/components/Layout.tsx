@@ -70,9 +70,7 @@ export function Layout({ tab, onTabChange, children }: LayoutProps) {
         <div className="mx-auto flex max-w-4xl flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-4">
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-red-600 to-red-700 text-sm font-semibold text-white shadow-sm shadow-red-900/20">
-                T
-              </span>
+              <img src="/icon.svg" alt="" className="h-7 w-7 shrink-0 rounded-lg shadow-sm shadow-red-900/20" />
               <h1 className="text-base font-semibold tracking-tight text-neutral-900">Türkçe</h1>
               <SyncStatus />
             </div>
