@@ -2,7 +2,7 @@ import { useState } from "react";
 import { grammarConcepts, grammarConceptCategories } from "../data/grammarConcepts";
 import type { FrontSide, StudyScope } from "../types";
 import { ScopeToggle } from "./ScopeToggle";
-import { useT } from "../lib/i18n";
+import { useLanguage, useT } from "../lib/i18n";
 import { useCategoryName, useConceptName } from "../data/grammarConceptsTr";
 
 interface GrammarPickerProps {
@@ -48,6 +48,8 @@ export function GrammarPicker({
   const t = useT();
   const conceptName = useConceptName();
   const categoryName = useCategoryName();
+  const { lang } = useLanguage();
+  const showEnglish = lang === "tr";
 
   return (
     <div className="flex flex-col gap-6">
@@ -93,7 +95,12 @@ export function GrammarPicker({
                 className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition hover:bg-neutral-50"
               >
                 <span className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-neutral-700">{categoryName(category)}</span>
+                  <span className="text-sm font-medium text-neutral-700">
+                    {categoryName(category)}
+                    {showEnglish && (
+                      <span className="ml-1.5 text-xs font-normal text-neutral-400">{category}</span>
+                    )}
+                  </span>
                   {selectedCount > 0 && (
                     <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
                       {selectedCount}
@@ -141,9 +148,12 @@ export function GrammarPicker({
                           <button
                             type="button"
                             onClick={() => onToggleConcept(concept.id)}
-                            className="px-3 py-1.5"
+                            className="px-3 py-1.5 text-left"
                           >
                             {conceptName(concept)}
+                            {showEnglish && (
+                              <span className="block text-[11px] leading-tight opacity-60">{concept.name}</span>
+                            )}
                           </button>
                           {selected && (
                             <button
