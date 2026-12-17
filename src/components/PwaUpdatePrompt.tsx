@@ -20,11 +20,16 @@ export function PwaUpdatePrompt() {
       // Check for a new build once an hour for anyone who leaves a tab open
       // for a long time; vite-plugin-pwa doesn't poll on its own.
       if (!registration) return;
-      setInterval(() => {
+      const check = () =>
         registration.update().catch(() => {
           // Offline or otherwise unreachable — nothing to do, try again later.
         });
-      }, 60 * 60 * 1000);
+      setInterval(check, 60 * 60 * 1000);
+      // An installed app on a phone is usually resumed rather than restarted,
+      // so also check whenever it comes back on screen.
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") check();
+      });
     },
   });
 
