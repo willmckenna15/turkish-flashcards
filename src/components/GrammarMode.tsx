@@ -1,4 +1,7 @@
 import { useMemo, useState } from "react";
+import { useAuth } from "../lib/AuthContext";
+import { useLocalStorageState } from "../lib/useLocalStorageState";
+import { conceptsFor } from "../data/grammarConcepts";
 import { useWords } from "../lib/WordsContext";
 import { isMissed, latestGradeWrong } from "../lib/statsFilter";
 import { useDeckPosition } from "../lib/useDeckPosition";
@@ -8,7 +11,7 @@ import { GrammarPicker } from "./GrammarPicker";
 import { ConceptStats } from "./ConceptStats";
 import { SentenceCard as SentenceCardView } from "./SentenceCard";
 import { TypingPractice } from "./TypingPractice";
-import type { AttemptResult, PracticeMode, SentenceCard } from "../types";
+import type { AttemptResult, GrammarTrack, PracticeMode, SentenceCard } from "../types";
 import type { SentenceGradeOutcome } from "../lib/grading";
 import { useLanguage, useT } from "../lib/i18n";
 
@@ -17,6 +20,19 @@ export function GrammarMode() {
   const { words, wordEvents, settings, updateSettings, gradeSentence, isOnline } = useWords();
   const t = useT();
   const { lang } = useLanguage();
+  const { user } = useAuth();
+  // Which grammar to practise. Someone using the app in Turkish is most
+  // likely a Turkish speaker learning English, so that's their default.
+  const [track, setTrack] = useLocalStorageState<GrammarTrack>(
+    `turkish-flashcards:grammar-track:${user?.id ?? "anon"}`,
+    lang === "tr" ? "en" : "tr",
+    (v): v is GrammarTrack => v === "tr" || v === "en"
+  );
+  // Selections for both syllabuses live in the same settings arrays (their
+  // ids never collide); only the current track's are sent or shown.
+  const trackIds = useMemo(() => new Set(conceptsFor(track).map((c) => c.id)), [track]);
+  const selectedIds = settings.selectedConceptIds.filter((id) => trackIds.has(id));
+  const focusIds = settings.focusConceptIds.filter((id) => trackIds.has(id));
   const wrongReasons = [
     { value: "word", label: t("Word", "Kelime") },
     { value: "grammar", label: t("Grammar", "Dilbilgisi") },
@@ -73,7 +89,7 @@ export function GrammarMode() {
       );
       return;
     }
-    if (settings.selectedConceptIds.length === 0) {
+    if (selectedIds.length === 0) {
       setError(t("Pick at least one grammar concept to practice.", "Çalışmak için en az bir dilbilgisi konusu seçin."));
       return;
     }
@@ -91,10 +107,11 @@ export function GrammarMode() {
     try {
       const sentences = await generateSentences(
         eligibleWords,
-        settings.selectedConceptIds,
-        settings.focusConceptIds,
+        selectedIds,
+        focusIds,
         count,
-        knownPercentage
+        knownPercentage,
+        track
       );
       setDeck(sentences);
     } catch (err) {
@@ -124,9 +141,15 @@ export function GrammarMode() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-8">
       <GrammarPicker
-        selectedConceptIds={settings.selectedConceptIds}
+        track={track}
+        onTrackChange={(next) => {
+          setTrack(next);
+          setDeck([]);
+          setError(null);
+        }}
+        selectedConceptIds={selectedIds}
         onToggleConcept={toggleConcept}
-        focusConceptIds={settings.focusConceptIds}
+        focusConceptIds={focusIds}
         onToggleFocus={toggleFocus}
         scope={settings.studyScope}
         onScopeChange={(scope) => updateSettings({ studyScope: scope })}
@@ -180,10 +203,13 @@ export function GrammarMode() {
               getKey={(c) => c.turkish}
               wrongReasons={wrongReasons}
               renderFront={(card) => (
-                <SentenceCardView card={card} showTurkish={settings.frontSide === "turkish"} />
+                <SentenceCardView card={card} side={settings.frontSide} />
               )}
               renderBack={(card) => (
-                <SentenceCardView card={card} showTurkish={settings.frontSide !== "turkish"} />
+                <SentenceCardView
+                  card={card}
+                  side={settings.frontSide === "turkish" ? "english" : "turkish"}
+                />
               )}
               // No word ids: the grade feeds the grammar-concept stats only.
               // "Word" vs "Grammar" still matters there — a sentence whose

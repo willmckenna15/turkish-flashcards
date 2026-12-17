@@ -9,6 +9,9 @@ export interface Word {
 export interface GrammarConcept {
   id: string;
   name: string;
+  // Turkish display name, carried by the English syllabus (the Turkish
+  // syllabus keeps its Turkish names in src/data/grammarConceptsTr.ts).
+  nameTr?: string;
   category: string;
   description: string;
   // Grammar no Turkish sentence can avoid (word order, pronoun forms, sound
@@ -33,11 +36,20 @@ export interface Token {
   isPunctuation?: boolean;
 }
 
+// Which language a grammar sentence is practising. "tr" (the default) is the
+// original Turkish syllabus; "en" is English grammar for Turkish speakers.
+export type GrammarTrack = "tr" | "en";
+
 export interface SentenceCard {
   turkish: string;
   english: string;
+  // The tokens break up the sentence in the target language: the Turkish
+  // sentence on a "tr" card, the English one on an "en" card. On an "en"
+  // card a token's lemma is the English base form, its meaning the Turkish
+  // gloss, and its `english` field holds the Turkish words it renders.
   tokens: Token[];
   conceptsUsed: string[];
+  target?: GrammarTrack;
 }
 
 export interface ConceptEvent {

@@ -1,6 +1,9 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { GoogleGenAI, Type } from "@google/genai";
 import { grammarConcepts } from "./_shared/grammarConcepts.js";
+import { englishGrammarConcepts } from "./_shared/englishGrammarConcepts.js";
+
+const allConcepts = [...grammarConcepts, ...englishGrammarConcepts];
 
 interface KnownWord {
   term: string;
@@ -14,6 +17,8 @@ interface AttemptInput {
   // The learner's vocabulary-list words the sentence uses — the words they
   // were specifically expected to produce.
   knownWords: KnownWord[];
+  // "en": the reference is an English sentence written by a Turkish speaker.
+  track?: "tr" | "en";
 }
 
 interface RequestBody extends AttemptInput {
@@ -64,9 +69,25 @@ const batchResponseSchema = {
   },
 };
 
-function describeKnownWords(knownWords: KnownWord[]): string {
+function describeKnownWords(knownWords: KnownWord[], track?: "tr" | "en"): string {
   if (knownWords.length === 0) return "(none — every word in this sentence is new to the learner)";
-  return knownWords.map((w) => `"${w.term}" (${w.meaning})`).join(", ");
+  return knownWords
+    .map((w) => (track === "en" ? `"${w.meaning}" (${w.term})` : `"${w.term}" (${w.meaning})`))
+    .join(", ");
+}
+
+// Grading rules for an English sentence written by a Turkish speaker.
+function englishRules(noteLanguage: string, plural: boolean): string {
+  const a = plural ? "each attempt" : "the attempt";
+  return `- The reference sentence is ONE correct answer, not the only one. If the learner's sentence is grammatical, natural English that conveys the same meaning as the Turkish prompt, it is CORRECT, even if it uses different words or a different, equally valid construction (e.g. "I'm going to" vs "I will" where both fit, "can't" vs "cannot", a synonym, an optional "that"). Never report a mere difference from the reference as an issue.
+- Contractions vs full forms, capitalisation and punctuation differences, and British vs American spelling are NOT mistakes and must never be reported.
+- If there are mistakes, classify each as exactly one of:
+  - "spelling": the intended word is recognisable but misspelled.
+  - "vocabulary": the wrong word entirely, or an expected content word left out.
+  - "grammar": wrong tense or verb form, missing or wrong article, missing auxiliary, subject-verb agreement (e.g. "he go"), wrong preposition, wrong word order (e.g. Turkish-style verb-final order), plural errors, and similar.
+- Set vocabIncorrect / grammarIncorrect to true if any issue of that type was found; set correct to true only if there are no vocabulary or grammar issues (minor spelling alone may still count as correct).
+- For each issue give the problematic text from the attempt (userText), what it should be (expectedText), and a short one-sentence note explaining the issue in ${noteLanguage}.
+- If ${a} is fully correct, return an empty issues array${plural ? " for it" : ""}.`;
 }
 
 function buildPrompt(
@@ -74,10 +95,27 @@ function buildPrompt(
   userAttempt: string,
   conceptIds: string[],
   knownWords: KnownWord[],
-  noteLanguage: string
+  noteLanguage: string,
+  track?: "tr" | "en"
 ): string {
-  const concepts = grammarConcepts.filter((c) => conceptIds.includes(c.id));
+  const concepts = allConcepts.filter((c) => conceptIds.includes(c.id));
   const conceptList = concepts.map((c) => `- ${c.name}: ${c.description}`).join("\n");
+
+  if (track === "en") {
+    return `You are an English teacher grading a Turkish speaker's attempt at writing an English sentence from a Turkish prompt.
+
+Reference correct sentence (English): "${targetSentence}"
+The sentence uses these words from the learner's vocabulary list: ${describeKnownWords(knownWords, track)}
+It was meant to demonstrate these grammar concepts:
+${conceptList}
+
+The learner's attempt: "${userAttempt}"
+
+Grade the attempt:
+${englishRules(noteLanguage, false)}
+
+Return only the structured data, no extra commentary.`;
+  }
 
   return `You are a Turkish language tutor grading a learner's attempt at writing a sentence.
 
@@ -107,9 +145,10 @@ Return only the structured data, no extra commentary.`;
 }
 
 function buildBatchPrompt(attempts: AttemptInput[], noteLanguage: string): string {
+  if (attempts.some((a) => a.track === "en")) return buildEnglishBatchPrompt(attempts, noteLanguage);
   const items = attempts
     .map((a, i) => {
-      const concepts = grammarConcepts.filter((c) => a.conceptIds.includes(c.id));
+      const concepts = allConcepts.filter((c) => a.conceptIds.includes(c.id));
       const conceptList = concepts.map((c) => `  - ${c.name}: ${c.description}`).join("\n");
       return `Attempt index ${i}:
   Reference correct sentence (Turkish): "${a.targetSentence}"
@@ -142,6 +181,30 @@ For each attempt, grade it:
 Return a JSON array with exactly ${attempts.length} entries, one per attempt, each including its "index" field matching the attempt index above so results can be matched back up. Return only the structured data, no extra commentary.`;
 }
 
+function buildEnglishBatchPrompt(attempts: AttemptInput[], noteLanguage: string): string {
+  const items = attempts
+    .map((a, i) => {
+      const concepts = allConcepts.filter((c) => a.conceptIds.includes(c.id));
+      const conceptList = concepts.map((c) => `  - ${c.name}: ${c.description}`).join("\n");
+      return `Attempt index ${i}:
+  Reference correct sentence (English): "${a.targetSentence}"
+  Vocabulary-list words: ${describeKnownWords(a.knownWords ?? [], "en")}
+  Grammar concepts demonstrated:
+${conceptList}
+  Learner's attempt: "${a.userAttempt}"`;
+    })
+    .join("\n\n");
+
+  return `You are an English teacher grading a Turkish speaker's attempts at writing English sentences from Turkish prompts. Grade each of these ${attempts.length} attempts independently.
+
+${items}
+
+For each attempt:
+${englishRules(noteLanguage, true)}
+
+Return a JSON array with exactly ${attempts.length} entries, one per attempt, each including its "index" field matching the attempt index above. Return only the structured data, no extra commentary.`;
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method not allowed" });
@@ -157,7 +220,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
-  const { targetSentence, userAttempt, conceptIds, knownWords, attempts, noteLanguage } =
+  const { targetSentence, userAttempt, conceptIds, knownWords, attempts, noteLanguage, track } =
     req.body as RequestBody;
   const noteLang = noteLanguageName(noteLanguage);
 
@@ -201,7 +264,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         userAttempt,
         conceptIds ?? [],
         Array.isArray(knownWords) ? knownWords : [],
-        noteLang
+        noteLang,
+        track
       ),
       config: {
         responseMimeType: "application/json",

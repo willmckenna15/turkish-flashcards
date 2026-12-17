@@ -1,4 +1,4 @@
-import type { AttemptResult, SentenceCard, Word } from "../types";
+import type { AttemptResult, GrammarTrack, SentenceCard, Word } from "../types";
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
@@ -11,12 +11,13 @@ export async function generateSentences(
   conceptIds: string[],
   focusConceptIds: string[],
   count: number,
-  knownPercentage: number
+  knownPercentage: number,
+  track: GrammarTrack = "tr"
 ): Promise<SentenceCard[]> {
   const res = await fetch("/api/generate-sentences", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ words, conceptIds, focusConceptIds, count, knownPercentage }),
+    body: JSON.stringify({ words, conceptIds, focusConceptIds, count, knownPercentage, track }),
   });
 
   if (!res.ok) {
@@ -39,12 +40,13 @@ export async function gradeAttempt(
   userAttempt: string,
   conceptIds: string[],
   knownWords: KnownWordRef[],
-  noteLanguage: "en" | "tr" = "en"
+  noteLanguage: "en" | "tr" = "en",
+  track: GrammarTrack = "tr"
 ): Promise<AttemptResult> {
   const res = await fetch("/api/grade-attempt", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ targetSentence, userAttempt, conceptIds, knownWords, noteLanguage }),
+    body: JSON.stringify({ targetSentence, userAttempt, conceptIds, knownWords, noteLanguage, track }),
   });
 
   if (!res.ok) {
@@ -60,6 +62,7 @@ export interface GradeAttemptInput {
   userAttempt: string;
   conceptIds: string[];
   knownWords: KnownWordRef[];
+  track?: GrammarTrack;
 }
 
 // Grades several attempts in a single Gemini call — used to analyse a whole

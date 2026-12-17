@@ -75,6 +75,17 @@ export interface LocalGrade {
 }
 
 export function gradeLocally(attempt: string, card: SentenceCard, words: Word[]): LocalGrade {
+  // On an English card the synonym lookup runs the other way round: a typed
+  // English word is traced through the list's meanings to its Turkish term.
+  if (card.target === "en") {
+    words = words.flatMap((w) =>
+      w.meaning
+        .split(/[,/;]/)
+        .map((part) => part.trim().replace(/^to\s+/i, ""))
+        .filter(Boolean)
+        .map((meaning) => ({ ...w, term: meaning, meaning: w.term }))
+    );
+  }
   const attemptWords = wordsOf(attempt);
   const byTerm = meaningsByTerm(words);
   const tokens = card.tokens.filter((t) => !t.isPunctuation && t.text.trim());
@@ -82,7 +93,7 @@ export function gradeLocally(attempt: string, card: SentenceCard, words: Word[])
   const reference = tokens.length > 0 ? tokens : null;
   const refWords = reference
     ? reference.map((t) => ({ surface: lower(t.text), lemma: lower(t.lemma ?? t.text), token: t }))
-    : wordsOf(card.turkish).map((w) => ({ surface: w, lemma: w, token: undefined }));
+    : wordsOf(card.target === "en" ? card.english : card.turkish).map((w) => ({ surface: w, lemma: w, token: undefined }));
 
   const unused = [...attemptWords];
   const missing: string[] = [];

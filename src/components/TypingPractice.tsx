@@ -4,8 +4,8 @@ import { knownWordsInSentence } from "../lib/sentenceWords";
 import { swapTurkishLetterOnTab } from "../lib/turkishLetters";
 import { gradeLocally } from "../lib/localGrade";
 import { SentenceCard as SentenceCardView } from "./SentenceCard";
-import { grammarConcepts } from "../data/grammarConcepts";
-import type { AttemptIssue, AttemptResult, IssueType, SentenceCard, Token, Word } from "../types";
+import { findConcept } from "../data/grammarConcepts";
+import type { AttemptIssue, AttemptResult, GrammarTrack, IssueType, SentenceCard, Token, Word } from "../types";
 import { AnswerInput } from "./AnswerInput";
 import { useLanguage, useT } from "../lib/i18n";
 import { useConceptName } from "../data/grammarConceptsTr";
@@ -81,6 +81,12 @@ function findTokenForEnglishWord(
 
 const toKnownWordRef = (w: Word): KnownWordRef => ({ term: w.term, meaning: w.meaning });
 
+// What the learner reads, and what they have to write. A Turkish-track card
+// prompts in English for a Turkish answer; an English-track card the reverse.
+const trackOf = (card: SentenceCard): GrammarTrack => card.target ?? "tr";
+const promptOf = (card: SentenceCard) => (trackOf(card) === "en" ? card.turkish : card.english);
+const answerOf = (card: SentenceCard) => (trackOf(card) === "en" ? card.english : card.turkish);
+
 const issueStyles: Record<IssueType, string> = {
   spelling: "border-amber-200 bg-amber-50 text-amber-800",
   vocabulary: "border-rose-200 bg-rose-50 text-rose-800",
@@ -96,8 +102,9 @@ const issueLabels: Record<IssueType, [string, string]> = {
 const POINTS_PER_CARD = 5;
 
 interface CardResult {
-  english: string;
-  turkish: string;
+  prompt: string;
+  answer: string;
+  track: GrammarTrack;
   attempt: string;
   score: number;
   analysed: boolean;
@@ -177,11 +184,12 @@ export function TypingPractice({
     setError(null);
     try {
       const res = await gradeAttempt(
-        currentCard.turkish,
+        answerOf(currentCard),
         attempt.trim(),
         currentCard.conceptsUsed,
         knownWords.map(toKnownWordRef),
-        lang
+        lang,
+        trackOf(currentCard)
       );
       setResult(res);
     } catch (err) {
@@ -201,11 +209,12 @@ export function TypingPractice({
     setAnalysingIndices((prev) => new Set(prev).add(index));
     try {
       const res = await gradeAttempt(
-        entry.turkish,
+        entry.answer,
         entry.attempt,
         entry.conceptsUsed,
         entry.knownWords,
-        lang
+        lang,
+        entry.track
       );
       setSessionResults((prev) =>
         prev.map((item, i) =>
@@ -253,10 +262,11 @@ export function TypingPractice({
     try {
       const results = await gradeAttemptsBatch(
         pending.map(({ entry }) => ({
-          targetSentence: entry.turkish,
+          targetSentence: entry.answer,
           userAttempt: entry.attempt,
           conceptIds: entry.conceptsUsed,
           knownWords: entry.knownWords,
+          track: entry.track,
         })),
         lang
       );
@@ -309,8 +319,9 @@ export function TypingPractice({
     const local = gradeLocally(attempt, currentCard, words);
     const score = result?.correct ? POINTS_PER_CARD : local.score;
     const newResult: CardResult = {
-      english: currentCard.english,
-      turkish: currentCard.turkish,
+      prompt: promptOf(currentCard),
+      answer: answerOf(currentCard),
+      track: trackOf(currentCard),
       attempt,
       score,
       analysed: !!result,
@@ -340,7 +351,7 @@ export function TypingPractice({
     onShuffle();
   }
 
-  function renderEnglishPrompt(text: string) {
+  function renderPrompt(text: string) {
     const parts = text.split(/(\s+)/);
     return parts.map((part, i) => {
       if (part === "" || /^\s+$/.test(part)) {
@@ -385,7 +396,7 @@ export function TypingPractice({
       .map(([conceptId, stats]) => ({
         id: conceptId,
         name: (() => {
-          const concept = grammarConcepts.find((c) => c.id === conceptId);
+          const concept = findConcept(conceptId);
           return concept ? conceptName(concept) : conceptId;
         })(),
         ...stats,
@@ -474,13 +485,13 @@ export function TypingPractice({
                     </button>
                   )}
                 </div>
-                <p className="mt-1 text-neutral-700">{r.english}</p>
+                <p className="mt-1 text-neutral-700">{r.prompt}</p>
                 <p className="mt-1 text-xs">
                   {t("Your answer", "Cevabınız")}:{" "}
                   <span className="italic">{r.attempt || t("(blank)", "(boş)")}</span>
                 </p>
                 <p className="text-xs">
-                  {t("Correct answer", "Doğru cevap")}: <span className="italic">{r.turkish}</span>
+                  {t("Correct answer", "Doğru cevap")}: <span className="italic">{r.answer}</span>
                 </p>
 
                 {!r.analysed && r.missing.length > 0 && (
@@ -540,7 +551,7 @@ export function TypingPractice({
 
       <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-md shadow-neutral-900/5">
         <p className="mb-1 text-center text-lg text-neutral-800">
-          {renderEnglishPrompt(currentCard.english)}
+          {renderPrompt(promptOf(currentCard))}
         </p>
         <p className="mb-4 text-center text-xs text-neutral-400">
           {t(
@@ -559,9 +570,13 @@ export function TypingPractice({
           <AnswerInput
             value={attempt}
             onValueChange={setAttempt}
-            onKeyDown={swapTurkishLetterOnTab}
+            onKeyDown={trackOf(currentCard) === "tr" ? swapTurkishLetterOnTab : undefined}
             disabled={submitted}
-            placeholder={t("Type the Turkish sentence…", "Türkçe cümleyi yazın…")}
+            placeholder={
+              trackOf(currentCard) === "en"
+                ? t("Type the English sentence…", "İngilizce cümleyi yazın…")
+                : t("Type the Turkish sentence…", "Türkçe cümleyi yazın…")
+            }
             className="rounded-md border border-neutral-300 px-3 py-2 text-base outline-none transition focus:border-red-600 focus:ring-2 focus:ring-red-600/20 disabled:bg-neutral-50"
           />
           {!submitted && (
@@ -584,7 +599,7 @@ export function TypingPractice({
                 {t("Correct answer", "Doğru cevap")}
               </h3>
               <div className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-3">
-                <SentenceCardView card={currentCard} showTurkish />
+                <SentenceCardView card={currentCard} side={trackOf(currentCard) === "en" ? "english" : "turkish"} />
               </div>
             </div>
 

@@ -1,6 +1,8 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { GoogleGenAI, Type } from "@google/genai";
 import { grammarConcepts } from "./_shared/grammarConcepts.js";
+import { englishGrammarConcepts } from "./_shared/englishGrammarConcepts.js";
+import type { GrammarConcept } from "../src/types";
 
 interface Word {
   id: string;
@@ -20,6 +22,9 @@ interface RequestBody {
   // come from the learner's vocabulary list, the rest being words not on
   // that list at all. Defaults to an even split.
   knownPercentage?: number;
+  // Which syllabus: "tr" (default) generates Turkish sentences for an
+  // English speaker; "en" generates English sentences for a Turkish speaker.
+  track?: "tr" | "en";
 }
 
 const responseSchema = {
@@ -73,11 +78,11 @@ const phonologicalConceptIds = new Set([
 // (asked for past-definite alone, it volunteers dative, instrumental and
 // conjunctions). Names are mapped back to their id and anything outside the
 // requested set is dropped, so an unselected concept can't reach the app.
-function sanitizeConceptsUsed(raw: unknown, requestedIds: string[]): string[] {
+function sanitizeConceptsUsed(raw: unknown, requestedIds: string[], syllabus: GrammarConcept[]): string[] {
   if (!Array.isArray(raw)) return [];
   const allowed = new Set(requestedIds);
   const idByName = new Map(
-    grammarConcepts
+    syllabus
       .filter((c) => allowed.has(c.id))
       .map((c) => [c.name.trim().toLowerCase(), c.id])
   );
@@ -243,6 +248,95 @@ For every sentence:
 Return only the structured data, no extra commentary.`;
 }
 
+// English sentences for a Turkish speaker. The learner's word list is
+// Turkish term → English meaning, so their known ENGLISH vocabulary is the
+// meanings. Tokens break up the English sentence; each token's lemma is the
+// English base form, its meaning a Turkish gloss, and its "english" field
+// (named for the Turkish track) holds the Turkish words it corresponds to.
+export function buildEnglishPrompt(
+  words: Word[],
+  conceptIds: string[],
+  focusConceptIds: string[],
+  count: number,
+  knownPercentage: number
+): string {
+  const safeFocusIds = focusConceptIds.filter((id) => conceptIds.includes(id));
+  const focusConcepts = englishGrammarConcepts.filter((c) => safeFocusIds.includes(c.id));
+  const optionalConcepts = englishGrammarConcepts.filter(
+    (c) => conceptIds.includes(c.id) && !safeFocusIds.includes(c.id)
+  );
+  const otherConcepts = englishGrammarConcepts.filter((c) => !conceptIds.includes(c.id) && !c.pervasive);
+
+  const poolSize = Math.min(words.length, Math.max(count * 10, 60));
+  const pool = shuffle(words).slice(0, poolSize);
+  const wordList = pool
+    .map((w) => `- id: ${w.id}, English: "${w.meaning}", Turkish: "${w.term}"`)
+    .join("\n");
+  const allKnown = Array.from(
+    new Set(words.map((w) => w.meaning.trim()).filter(Boolean))
+  ).join("; ");
+
+  const toConceptLine = (c: GrammarConcept) =>
+    `- id: ${c.id}, name: "${c.name}", description: "${c.description}"`;
+
+  const conceptsSection =
+    focusConcepts.length > 0
+      ? `Focus grammar concepts (MANDATORY — every single sentence must demonstrate ALL of these):
+${focusConcepts.map(toConceptLine).join("\n")}` +
+        (optionalConcepts.length > 0
+          ? `\n\nOther selected grammar concepts (optional — a sentence may also use these):\n${optionalConcepts
+              .map(toConceptLine)
+              .join("\n")}`
+          : "")
+      : `Grammar concepts to practice (each sentence must demonstrate at least one of these):
+${optionalConcepts.map(toConceptLine).join("\n")}`;
+
+  const newPercentage = 100 - knownPercentage;
+  const contentPerSentence = 4;
+  const newPerSentence = Math.round((contentPerSentence * newPercentage) / 100);
+  const mixRule =
+    knownPercentage >= 100
+      ? "- Build every sentence from the learner's known English words wherever possible."
+      : knownPercentage <= 0
+        ? "- Do not use any of the learner's known English words."
+        : `- Concretely: give each sentence at least ${contentPerSentence} content words, of which about ${newPerSentence} must be new ones. Check each sentence against this before moving on.`;
+
+  return `You are an English teacher writing example sentences for a Turkish speaker who is learning English, in a flashcard app. The learner will see the Turkish translation and must write the English sentence.
+
+The learner's vocabulary list (a sample; each entry is an English word or phrase with its Turkish equivalent). The order is randomized:
+${wordList}
+
+The learner's COMPLETE list of known English words and phrases (use this to decide whether a word is known or new):
+${allKnown}
+
+${conceptsSection}
+
+Generate exactly ${count} natural, level-appropriate English sentences.
+
+Vocabulary mix: only CONTENT words count (nouns, main verbs, adjectives, adverbs). Function words — articles, auxiliaries (be, do, have, will, can…), pronouns, prepositions, conjunctions — count as neither known nor new. Of the content words across the batch, about ${knownPercentage}% must come from the learner's known English words (in any inflected form) and about ${newPercentage}% must be useful everyday English words that are NOT on their list.
+${mixRule}
+- Rotate through many different known words rather than reusing the same few.
+
+For every sentence:
+- ${
+    focusConcepts.length > 0
+      ? `Demonstrate EVERY focus grammar concept above — mandatory for all ${count} sentences.`
+      : "Demonstrate at least one of the listed grammar concepts."
+  } Set conceptsUsed to the ids of the listed concepts the sentence actually demonstrates, using only these exact values: ${conceptIds
+    .map((id) => `"${id}"`)
+    .join(", ")}.
+- Avoid deliberately using these grammar points that were NOT requested, keeping the rest of the sentence simple:${
+    otherConcepts.length > 0 ? `\n${otherConcepts.map((c) => `  - ${c.name}`).join("\n")}` : " (none)"
+  }
+- Put the English sentence in "english" and a natural, accurate Turkish translation in "turkish". The Turkish should read naturally, but stay close enough that there is one clear English answer.
+- Break the ENGLISH sentence into "tokens" whose "text" fields, joined with single spaces (punctuation attached to the preceding word), reconstruct the English sentence exactly. Keep contractions such as "don't" or "I'm" as a single token. Punctuation tokens set isPunctuation to true.
+- For every non-punctuation token set "lemma" to the English dictionary form (verbs as the bare infinitive without "to": "went" → "go", "children" → "child"), and "meaning" to the Turkish dictionary gloss of that lemma (verbs as -mek/-mak infinitives: "go" → "gitmek").
+- Set "english" on every non-punctuation token to the exact Turkish word or words from THIS sentence's Turkish translation that the token corresponds to, copied verbatim (despite the field's name, it holds Turkish). Function words with no Turkish counterpart may leave it out.
+- Set isNew to true on every content-word token whose lemma is NOT among the learner's known English words, false otherwise.
+
+Return only the structured data, no extra commentary.`;
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method not allowed" });
@@ -258,7 +352,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
-  const { words, conceptIds, focusConceptIds, count, knownPercentage } = req.body as RequestBody;
+  const { words, conceptIds, focusConceptIds, count, knownPercentage, track } = req.body as RequestBody;
+  const isEnglish = track === "en";
 
   if (!Array.isArray(words) || words.length === 0) {
     res.status(400).json({ error: "At least one word is required." });
@@ -280,7 +375,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
-      contents: buildPrompt(words, conceptIds, safeFocusConceptIds, safeCount, safeKnownPercentage),
+      contents: (isEnglish ? buildEnglishPrompt : buildPrompt)(
+        words,
+        conceptIds,
+        safeFocusConceptIds,
+        safeCount,
+        safeKnownPercentage
+      ),
       config: {
         responseMimeType: "application/json",
         responseSchema,
@@ -302,7 +403,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const sentences = JSON.parse(text) as Array<Record<string, unknown>>;
     const cleaned = (Array.isArray(sentences) ? sentences : []).map((sentence) => ({
       ...sentence,
-      conceptsUsed: sanitizeConceptsUsed(sentence.conceptsUsed, conceptIds),
+      conceptsUsed: sanitizeConceptsUsed(
+        sentence.conceptsUsed,
+        conceptIds,
+        isEnglish ? englishGrammarConcepts : grammarConcepts
+      ),
+      target: isEnglish ? "en" : "tr",
     }));
 
     res.status(200).json(cleaned);

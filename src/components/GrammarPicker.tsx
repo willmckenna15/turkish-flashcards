@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { grammarConcepts, grammarConceptCategories } from "../data/grammarConcepts";
-import type { FrontSide, StudyScope } from "../types";
+import { categoriesFor, conceptsFor } from "../data/grammarConcepts";
+import type { FrontSide, GrammarTrack, StudyScope } from "../types";
 import { ScopeToggle } from "./ScopeToggle";
-import { useLanguage, useT } from "../lib/i18n";
+import { useT } from "../lib/i18n";
 import { useCategoryName, useConceptName } from "../data/grammarConceptsTr";
 
 interface GrammarPickerProps {
+  track: GrammarTrack;
+  onTrackChange: (track: GrammarTrack) => void;
   selectedConceptIds: string[];
   onToggleConcept: (id: string) => void;
   focusConceptIds: string[];
@@ -26,6 +28,8 @@ interface GrammarPickerProps {
 }
 
 export function GrammarPicker({
+  track,
+  onTrackChange,
   selectedConceptIds,
   onToggleConcept,
   focusConceptIds,
@@ -48,11 +52,26 @@ export function GrammarPicker({
   const t = useT();
   const conceptName = useConceptName();
   const categoryName = useCategoryName();
-  const { lang } = useLanguage();
-  const showEnglish = lang === "tr";
+
+  const trackButton = (value: GrammarTrack, label: string) => (
+    <button
+      type="button"
+      onClick={() => onTrackChange(value)}
+      aria-pressed={track === value}
+      className={`flex-1 rounded px-3 py-1.5 font-medium transition ${
+        track === value ? "bg-red-700 text-white shadow-sm" : "text-neutral-600 hover:bg-neutral-50"
+      }`}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <div className="flex flex-col gap-6">
+      <div className="flex rounded-md border border-neutral-200 bg-white p-0.5 text-sm shadow-sm shadow-neutral-900/5">
+        {trackButton("tr", t("Turkish grammar", "Türkçe dilbilgisi"))}
+        {trackButton("en", t("English grammar", "İngilizce dilbilgisi"))}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ScopeToggle scope={scope} missedCount={missedCount} onChange={onScopeChange} />
 
@@ -79,8 +98,8 @@ export function GrammarPicker({
       </div>
 
       <div className="flex flex-col gap-2 rounded-2xl border border-neutral-200 bg-white p-2 shadow-sm shadow-neutral-900/5">
-        {grammarConceptCategories.map((category) => {
-          const conceptsInCategory = grammarConcepts.filter((c) => c.category === category);
+        {categoriesFor(track).map((category) => {
+          const conceptsInCategory = conceptsFor(track).filter((c) => c.category === category);
           const selectedCount = conceptsInCategory.filter((c) =>
             selectedConceptIds.includes(c.id)
           ).length;
@@ -97,9 +116,6 @@ export function GrammarPicker({
                 <span className="flex items-center gap-2">
                   <span className="text-sm font-medium text-neutral-700">
                     {categoryName(category)}
-                    {showEnglish && (
-                      <span className="ml-1.5 text-xs font-normal text-neutral-400">{category}</span>
-                    )}
                   </span>
                   {selectedCount > 0 && (
                     <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
@@ -148,12 +164,9 @@ export function GrammarPicker({
                           <button
                             type="button"
                             onClick={() => onToggleConcept(concept.id)}
-                            className="px-3 py-1.5 text-left"
+                            className="px-3 py-1.5"
                           >
                             {conceptName(concept)}
-                            {showEnglish && (
-                              <span className="block text-[11px] leading-tight opacity-60">{concept.name}</span>
-                            )}
                           </button>
                           {selected && (
                             <button

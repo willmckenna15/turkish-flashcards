@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useWords } from "../lib/WordsContext";
-import { grammarConcepts } from "../data/grammarConcepts";
+import { findConcept } from "../data/grammarConcepts";
 import { timeFilterCutoff } from "../lib/statsFilter";
 import { TimeFilterChips } from "./TimeFilterChips";
 import type { StatsTimeFilter } from "../types";
@@ -34,9 +34,9 @@ export function ConceptStats() {
       // selected, so older accounts have rows here that were never a real
       // concept. The generator now rejects those at the source; this keeps
       // the ones already recorded out of the chart.
-      .filter(([conceptId]) => grammarConcepts.some((c) => c.id === conceptId))
+      .filter(([conceptId]) => findConcept(conceptId) !== undefined)
       .map(([conceptId, counts]) => {
-        const concept = grammarConcepts.find((c) => c.id === conceptId);
+        const concept = findConcept(conceptId);
         const total = counts.correct + counts.incorrect;
         const missRate = total > 0 ? counts.incorrect / total : 0;
         return {

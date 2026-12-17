@@ -122,10 +122,19 @@ const CATEGORIES_TR: Record<string, string> = {
   "Verbal nouns": "İsim-fiiller",
   "Sentence structure": "Cümle yapısı",
   "Converbs & clauses": "Zarf-fiiller ve yan cümleler",
+  // English syllabus
+  "Verb basics": "Temel fiil yapıları",
+  Modals: "Kip belirteçleri (modals)",
+  "Nouns & determiners": "İsimler ve belirleyiciler",
+  Pronouns: "Zamirler",
+  "Adjectives & adverbs": "Sıfatlar ve zarflar",
+  Prepositions: "Edatlar",
+  "Verb patterns": "Fiil kalıpları",
+  "Clauses & sentences": "Yan cümleler ve cümle yapısı",
 };
 
 export function conceptNameIn(concept: GrammarConcept, lang: "en" | "tr"): string {
-  return lang === "tr" ? (NAMES_TR[concept.id] ?? concept.name) : concept.name;
+  return lang === "tr" ? (concept.nameTr ?? NAMES_TR[concept.id] ?? concept.name) : concept.name;
 }
 
 export function categoryNameIn(category: string, lang: "en" | "tr"): string {
